@@ -1,0 +1,57 @@
+# Manifeste de fonctionnalités — source de vérité du module.
+# ID stables : ne jamais renommer une fonctionnalité ; utiliser until/status: deprecated.
+schema: 1
+module: mmidolimods
+version: "0.1.0"
+compat:
+  dolibarr: ">=16.0"
+  modules: {}
+
+features:
+  - id: mmidolimods.repositories
+    title: {fr: "Dépôts de modules", en: "Repositories of modules"}
+    summary:
+      fr: "Configurer des dépôts (URL d'un index au format DoliMods, clé facultative chiffrée), les lire et garder leur index en cache."
+      en: "Configure repositories (URL of a DoliMods index, optional encrypted key), read them and cache their index."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: admin/setup.php}
+    data: {tables: [llx_mmidolimods_repository], columns: [], extrafields: []}
+    config: [MMIDOLIMODS_CACHE_HOURS, MMIDOLIMODS_ALLOW_LOCAL_URL]
+    permissions: [admin]
+    tests: [test/unit/logic_test.php]
+    docs: "docs/repository-format.md"
+  - id: mmidolimods.inventory
+    title: {fr: "Inventaire des modules installés", en: "Inventory of the installed modules"}
+    summary:
+      fr: "Les modules hors du cœur, leur numéro et leur version, s'ils sont un dépôt git, un submodule ou de simples fichiers, rapprochés des dépôts (numéro, dépôt git, nom)."
+      en: "The modules outside the core, their number and version, whether they are a git repository, a submodule or plain files, matched with the repositories (number, git repository, name)."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: modules.php}
+    permissions: [admin]
+    tests: [test/unit/logic_test.php]
+  - id: mmidolimods.updates
+    title: {fr: "Mises à jour disponibles", en: "Available updates"}
+    summary:
+      fr: "Pour chaque module, la version suivie (stable, un canal, une ref fixe) et la version compatible proposée par son dépôt ; à défaut, la version annoncée par l'url_last_version du module."
+      en: "For each module, the version line followed (stable, a channel, a fixed ref) and the compatible version offered by its repository; failing that, the version announced by the url_last_version of the module."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: modules.php}
+    data: {tables: [llx_mmidolimods_tracking], columns: [], extrafields: []}
+    permissions: [admin]
+    tests: [test/unit/logic_test.php]
+  - id: mmidolimods.reactivation
+    title: {fr: "Modules à réactiver", en: "Modules to reactivate"}
+    summary:
+      fr: "Signale les modules activés dont le code n'est plus la version activée (version notée par Dolibarr à l'activation) et les réactive comme le rechargement du cœur, sans perdre leur configuration."
+      en: "Shows the enabled modules whose code is no longer the version activated (version recorded by Dolibarr at activation) and reactivates them as the reload of the core does, keeping their setup."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: modules.php}
+    permissions: [admin]

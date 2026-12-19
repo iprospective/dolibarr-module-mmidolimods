@@ -1,0 +1,385 @@
+<?php
+/* Copyright (C) 2026 Mathieu Moulin <mathieu@iprospective.fr>
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+/**
+ * \file    class/dolimodslogic.class.php
+ * \ingroup mmidolimods
+ * \brief   The logic of MMI DoliMods that needs nothing of Dolibarr: reading an index (docs/repository-format.md),
+ *          comparing versions, choosing the version to install, reading git metadata on disk, matching an
+ *          installed module with the modules of the indexes. Unit tested by test/unit/logic_test.php.
+ */
+class DoliModsLogic
+{
+	/** Highest version of the index format understood */
+	const FORMAT = 1;
+
+	/**
+	 * Reads and checks an index.
+	 *
+	 * @param string $json Content returned by the repository
+	 * @return array{name: string, modules: array<string, array>, generated_at: ?string} modules by name
+	 * @throws InvalidArgumentException when it is not an index this module understands
+	 */
+	public static function parseIndex($json)
+	{
+		$data = json_decode((string) $json, true);
+		if (!is_array($data) || !isset($data['modules']) || !is_array($data['modules'])) {
+			throw new InvalidArgumentException('not a DoliMods index (no "modules" list)');
+		}
+		$format = isset($data['dolimods']) ? (int) $data['dolimods'] : 1;
+		if ($format > self::FORMAT) {
+			throw new InvalidArgumentException('index format '.$format.' is newer than this module understands ('.self::FORMAT.')');
+		}
+		$modules = array();
+		foreach ($data['modules'] as $m) {
+			if (!is_array($m) || empty($m['name']) || !preg_match('/^[a-z0-9_]{1,64}$/', strtolower((string) $m['name']))) {
+				continue; // a module without a usable name is skipped, never guessed
+			}
+			$name = strtolower((string) $m['name']);
+			$releases = array();
+			foreach ((isset($m['releases']) && is_array($m['releases']) ? $m['releases'] : array()) as $r) {
+				if (is_array($r) && isset($r['version']) && '' !== (string) $r['version']) {
+					$releases[] = self::normalizeVersionEntry($r);
+				}
+			}
+			usort($releases, function ($a, $b) {
+				return self::compareVersions($b['version'], $a['version']);
+			});
+			$channels = array();
+			foreach ((isset($m['channels']) && is_array($m['channels']) ? $m['channels'] : array()) as $cname => $c) {
+				if (is_array($c) && preg_match('/^[a-z0-9_-]{1,32}$/i', (string) $cname)) {
+					$channels[strtolower((string) $cname)] = self::normalizeVersionEntry($c);
+				}
+			}
+			$modules[$name] = array(
+				'name' => $name,
+				'class' => isset($m['class']) ? (string) $m['class'] : null,
+				'numero' => isset($m['numero']) && is_numeric($m['numero']) ? (int) $m['numero'] : null,
+				'label' => isset($m['label']) ? (string) $m['label'] : $name,
+				'description' => isset($m['description']) ? (string) $m['description'] : '',
+				'editor' => isset($m['editor']['name']) ? (string) $m['editor']['name'] : '',
+				'license' => isset($m['license']) ? (string) $m['license'] : '',
+				'homepage' => isset($m['homepage']) ? (string) $m['homepage'] : '',
+				'dolibarr' => self::range(isset($m['dolibarr']) ? $m['dolibarr'] : null),
+				'php' => self::range(isset($m['php']) ? $m['php'] : null),
+				'git' => isset($m['git']['url']) ? (string) $m['git']['url'] : null,
+				'releases' => $releases,
+				'channels' => $channels,
+				'default_channel' => isset($m['default_channel']) ? strtolower((string) $m['default_channel']) : 'stable',
+			);
+		}
+
+		return array('name' => isset($data['name']) ? (string) $data['name'] : '', 'modules' => $modules, 'generated_at' => isset($data['generated_at']) ? (string) $data['generated_at'] : null);
+	}
+
+	/**
+	 * @param array $r A release or a channel
+	 * @return array
+	 */
+	private static function normalizeVersionEntry(array $r)
+	{
+		$zip = null;
+		if (isset($r['zip']['url']) && preg_match('#^https?://#i', (string) $r['zip']['url'])) {
+			$sha = isset($r['zip']['sha256']) ? strtolower((string) $r['zip']['sha256']) : '';
+			$zip = array('url' => (string) $r['zip']['url'], 'sha256' => preg_match('/^[a-f0-9]{64}$/', $sha) ? $sha : null, 'size' => isset($r['zip']['size']) ? (int) $r['zip']['size'] : null);
+		}
+
+		return array(
+			'version' => isset($r['version']) ? (string) $r['version'] : null,
+			'ref' => isset($r['ref']) ? (string) $r['ref'] : null,
+			'commit' => isset($r['commit']) && preg_match('/^[a-f0-9]{7,40}$/i', (string) $r['commit']) ? strtolower((string) $r['commit']) : null,
+			'zip' => $zip,
+			'dolibarr' => self::range(isset($r['dolibarr']) ? $r['dolibarr'] : null),
+			'php' => self::range(isset($r['php']) ? $r['php'] : null),
+			'date' => isset($r['date']) ? (string) $r['date'] : null,
+			'notes' => isset($r['notes']) ? (string) $r['notes'] : '',
+		);
+	}
+
+	/**
+	 * @param mixed $r {"min": "19.0", "max": "24.99"}
+	 * @return array{min: ?string, max: ?string}
+	 */
+	private static function range($r)
+	{
+		return array(
+			'min' => is_array($r) && isset($r['min']) && '' !== (string) $r['min'] ? (string) $r['min'] : null,
+			'max' => is_array($r) && isset($r['max']) && '' !== (string) $r['max'] ? (string) $r['max'] : null,
+		);
+	}
+
+	/**
+	 * Compares two versions of a module (« 1.10 » > « 1.9 », « 2.0-dev » < « 2.0 », « v1.2 » = « 1.2 »).
+	 *
+	 * @param string $a Version
+	 * @param string $b Version
+	 * @return int <0, 0, >0
+	 */
+	public static function compareVersions($a, $b)
+	{
+		$norm = function ($v) {
+			$v = strtolower(trim((string) $v));
+			$v = preg_replace('/^v(?=\d)/', '', $v);
+
+			return str_replace(array('_', '+'), array('.', '.'), $v);
+		};
+
+		return version_compare($norm($a), $norm($b));
+	}
+
+	/**
+	 * Whether a version entry suits this Dolibarr and this PHP (each bound is optional; the bounds of the
+	 * version win over those of the module).
+	 *
+	 * @param array  $entry      Release or channel
+	 * @param array  $module     Module of the index
+	 * @param string $dolibarr   Version of Dolibarr (DOL_VERSION)
+	 * @param string $php        Version of PHP (PHP_VERSION)
+	 * @return bool
+	 */
+	public static function isCompatible(array $entry, array $module, $dolibarr, $php)
+	{
+		foreach (array('dolibarr' => $dolibarr, 'php' => $php) as $what => $current) {
+			$min = $entry[$what]['min'] ?? $module[$what]['min'] ?? null;
+			$max = $entry[$what]['max'] ?? $module[$what]['max'] ?? null;
+			if (null !== $min && self::compareVersions($current, $min) < 0) {
+				return false;
+			}
+			// « 24 » or « 24.99 » as a maximum means « any 24.x »
+			if (null !== $max && self::compareVersions(self::major($current), $max) > 0 && self::compareVersions($current, $max) > 0) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * @param string $v Version
+	 * @return string its major part
+	 */
+	private static function major($v)
+	{
+		return (string) (int) $v;
+	}
+
+	/**
+	 * The version to install for a module of an index, given what the module follows.
+	 *
+	 * @param array  $module   Module of the index
+	 * @param string $track    'stable', 'channel:<name>' or 'ref:<ref>' ('' = the default of the module)
+	 * @param string $dolibarr DOL_VERSION
+	 * @param string $php      PHP_VERSION
+	 * @return array|null      {version, ref, commit, zip, kind: release|channel|ref, compatible: bool} or null
+	 */
+	public static function target(array $module, $track, $dolibarr, $php)
+	{
+		$track = (string) $track;
+		if ('' === $track) {
+			$track = 'stable' === $module['default_channel'] ? 'stable' : 'channel:'.$module['default_channel'];
+		}
+		if (0 === strpos($track, 'ref:')) {
+			$ref = substr($track, 4);
+			foreach ($module['releases'] as $r) {
+				if ($r['ref'] === $ref || $r['version'] === $ref) {
+					return $r + array('kind' => 'release', 'compatible' => self::isCompatible($r, $module, $dolibarr, $php));
+				}
+			}
+
+			return null === $module['git'] ? null : array('version' => null, 'ref' => $ref, 'commit' => null, 'zip' => null, 'dolibarr' => array('min' => null, 'max' => null), 'php' => array('min' => null, 'max' => null), 'date' => null, 'notes' => '', 'kind' => 'ref', 'compatible' => true);
+		}
+		if (0 === strpos($track, 'channel:')) {
+			$name = substr($track, 8);
+			if (!isset($module['channels'][$name])) {
+				return null;
+			}
+			$c = $module['channels'][$name];
+
+			return $c + array('kind' => 'channel', 'compatible' => self::isCompatible($c, $module, $dolibarr, $php));
+		}
+		// stable: the highest compatible release
+		foreach ($module['releases'] as $r) {
+			if (self::isCompatible($r, $module, $dolibarr, $php)) {
+				return $r + array('kind' => 'release', 'compatible' => true);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * What git says of a module directory, read on disk without running git: a repository (.git directory),
+	 * a submodule or a worktree (.git file pointing elsewhere), its remote « origin », its HEAD.
+	 *
+	 * @param string $dir Directory of the module
+	 * @return array{kind: string, remote: ?string, branch: ?string, commit: ?string, tag: ?string}|null null when not under git
+	 */
+	public static function gitInfo($dir)
+	{
+		$dotgit = rtrim($dir, '/').'/.git';
+		if (is_dir($dotgit)) {
+			$gitdir = $dotgit;
+			$kind = 'repository';
+		} elseif (is_file($dotgit) && preg_match('/^gitdir:\s*(.+)$/m', (string) file_get_contents($dotgit), $m)) {
+			$gitdir = trim($m[1]);
+			if ('/' !== $gitdir[0]) {
+				$gitdir = rtrim($dir, '/').'/'.$gitdir;
+			}
+			$kind = false !== strpos($gitdir, '/modules/') ? 'submodule' : 'worktree';
+		} else {
+			return null;
+		}
+		$info = array('kind' => $kind, 'remote' => null, 'branch' => null, 'commit' => null, 'tag' => null);
+		// a worktree keeps its config in the common directory
+		$common = is_file($gitdir.'/commondir') ? rtrim($gitdir, '/').'/'.trim((string) file_get_contents($gitdir.'/commondir')) : $gitdir;
+		if (is_file($common.'/config') && preg_match('/\[remote "origin"\][^\[]*?url\s*=\s*(\S+)/s', (string) file_get_contents($common.'/config'), $m)) {
+			$info['remote'] = self::stripCredentials($m[1]);
+		}
+		$head = is_file($gitdir.'/HEAD') ? trim((string) file_get_contents($gitdir.'/HEAD')) : '';
+		if (0 === strpos($head, 'ref: ')) {
+			$ref = substr($head, 5);
+			$info['branch'] = preg_replace('#^refs/heads/#', '', $ref);
+			$info['commit'] = self::resolveRef($gitdir, $common, $ref);
+		} elseif (preg_match('/^[a-f0-9]{40}$/', $head)) {
+			$info['commit'] = $head;
+		}
+		if (null !== $info['commit']) {
+			$info['tag'] = self::tagOf($common, $info['commit']);
+		}
+
+		return $info;
+	}
+
+	/**
+	 * @param string $gitdir Git directory of the worktree
+	 * @param string $common Common git directory
+	 * @param string $ref    Full ref (refs/heads/main)
+	 * @return string|null commit
+	 */
+	private static function resolveRef($gitdir, $common, $ref)
+	{
+		foreach (array($gitdir, $common) as $d) {
+			if (is_file($d.'/'.$ref)) {
+				$c = trim((string) file_get_contents($d.'/'.$ref));
+
+				return preg_match('/^[a-f0-9]{40}$/', $c) ? $c : null;
+			}
+		}
+		if (is_file($common.'/packed-refs') && preg_match('/^([a-f0-9]{40}) '.preg_quote($ref, '/').'$/m', (string) file_get_contents($common.'/packed-refs'), $m)) {
+			return $m[1];
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $common Common git directory
+	 * @param string $commit Commit
+	 * @return string|null a tag pointing to the commit (lightweight or peeled annotated tag)
+	 */
+	private static function tagOf($common, $commit)
+	{
+		if (is_dir($common.'/refs/tags')) {
+			foreach ((array) glob($common.'/refs/tags/*') as $f) {
+				if (is_file($f) && trim((string) file_get_contents($f)) === $commit) {
+					return basename($f);
+				}
+			}
+		}
+		if (is_file($common.'/packed-refs')) {
+			$lines = preg_split('/\R/', (string) file_get_contents($common.'/packed-refs'));
+			$last = null;
+			foreach ($lines as $l) {
+				if (preg_match('#^([a-f0-9]{40}) refs/tags/(.+)$#', $l, $m)) {
+					$last = $m[2];
+					if ($m[1] === $commit) {
+						return $m[2];
+					}
+				} elseif (null !== $last && '^'.$commit === $l) {
+					return $last; // annotated tag, peeled line
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param string $url Remote URL
+	 * @return string the URL without user and password
+	 */
+	public static function stripCredentials($url)
+	{
+		return (string) preg_replace('#^(https?://)[^/@]+@#i', '$1', (string) $url);
+	}
+
+	/**
+	 * A git URL reduced to compare two spellings of the same repository (ssh / https, .git, case).
+	 *
+	 * @param string|null $url URL
+	 * @return string|null host/path
+	 */
+	public static function normalizeGitUrl($url)
+	{
+		if (null === $url || '' === $url) {
+			return null;
+		}
+		$u = strtolower(self::stripCredentials(trim($url)));
+		$u = preg_replace('#^[a-z+]+://#', '', $u);          // scheme
+		$u = preg_replace('#^[^@/]+@([^:/]+):#', '$1/', $u); // git@host:path
+		$u = preg_replace('#^[^@/]+@#', '', $u);
+		$u = preg_replace('#:\d+/#', '/', $u);                 // port
+
+		return rtrim(preg_replace('#\.git$#', '', rtrim($u, '/')), '/');
+	}
+
+	/**
+	 * The module of the indexes an installed module is: same number, else same git remote, else same name.
+	 *
+	 * @param array $installed {name, numero, class, remote}
+	 * @param array $indexes   repository id => parsed index
+	 * @return array|null {repository: id, module: array, by: numero|git|name}
+	 */
+	public static function match(array $installed, array $indexes)
+	{
+		$remote = self::normalizeGitUrl(isset($installed['remote']) ? $installed['remote'] : null);
+		foreach (array('numero', 'git', 'name') as $by) {
+			foreach ($indexes as $repoId => $index) {
+				foreach ($index['modules'] as $m) {
+					$same = false;
+					if ('numero' === $by) {
+						$same = !empty($installed['numero']) && $m['numero'] === (int) $installed['numero'] && (null === $m['class'] || empty($installed['class']) || 0 === strcasecmp($m['class'], $installed['class']));
+					} elseif ('git' === $by) {
+						$same = null !== $remote && null !== $m['git'] && self::normalizeGitUrl($m['git']) === $remote;
+					} else {
+						$same = strtolower((string) $installed['name']) === $m['name'];
+					}
+					if ($same) {
+						return array('repository' => $repoId, 'module' => $m, 'by' => $by);
+					}
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The version of the last activation recorded by Dolibarr (>= 15) in the note of MAIN_MODULE_<NAME>.
+	 *
+	 * @param string|null $note Note of the constant
+	 * @return string|null
+	 */
+	public static function lastActivationVersion($note)
+	{
+		$d = json_decode((string) $note, true);
+
+		return is_array($d) && isset($d['lastactivationversion']) && '' !== (string) $d['lastactivationversion'] ? (string) $d['lastactivationversion'] : null;
+	}
+}

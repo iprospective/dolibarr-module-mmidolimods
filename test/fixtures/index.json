@@ -1,0 +1,27 @@
+{
+  "dolimods": 1,
+  "name": "Dépôt de test",
+  "generated_at": "2026-12-19T12:00:00+00:00",
+  "modules": [
+    {
+      "name": "mmiredmine", "class": "modMMIRedmine", "numero": 437820, "label": "MMI Redmine",
+      "description": "Synchronise les tickets Redmine et Dolibarr.", "editor": {"name": "iProspective"},
+      "git": {"url": "https://repo.example.org/lemathou/dolibarr-module-mmiredmine.git"},
+      "dolibarr": {"min": "19.0"},
+      "releases": [
+        {"version": "1.1.0", "ref": "v1.1.0", "zip": {"url": "https://repo.example.org/mmiredmine-1.1.0.zip", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
+        {"version": "1.0", "ref": "v1.0"}
+      ],
+      "channels": {"dev": {"ref": "main", "commit": "1111111111111111111111111111111111111111", "version": "1.2.0-dev"}}
+    },
+    {
+      "name": "mmidevtools", "numero": 437828, "label": "MMI DevTools", "description": "Outils de développement.",
+      "releases": [{"version": "0.1.0", "ref": "v0.1.0"}]
+    },
+    {
+      "name": "acmeplanning", "numero": 500123, "label": "Acme Planning", "description": "Planning des ressources (module fictif de test).",
+      "editor": {"name": "Acme"}, "dolibarr": {"min": "20.0", "max": "24"},
+      "releases": [{"version": "2.3.1", "ref": "v2.3.1"}]
+    }
+  ]
+}

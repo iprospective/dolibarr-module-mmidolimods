@@ -1,0 +1,90 @@
+<?php
+/* Copyright (C) 2026 Mathieu Moulin <mathieu@iprospective.fr> — GPL v3 or later.
+ * Unit tests of DoliModsLogic, without Dolibarr: php test/unit/logic_test.php
+ */
+require __DIR__.'/../../class/dolimodslogic.class.php';
+
+$fails = 0;
+function check($label, $ok)
+{
+	global $fails;
+	echo ($ok ? 'ok   ' : 'FAIL ').$label."\n";
+	$fails += $ok ? 0 : 1;
+}
+
+// versions
+check('1.10 > 1.9', DoliModsLogic::compareVersions('1.10', '1.9') > 0);
+check('v1.2 = 1.2', 0 === DoliModsLogic::compareVersions('v1.2', '1.2'));
+check('2.0-dev < 2.0', DoliModsLogic::compareVersions('2.0-dev', '2.0') < 0);
+
+// index
+$index = DoliModsLogic::parseIndex(json_encode(array('dolimods' => 1, 'name' => 'test', 'modules' => array(
+	array('name' => 'MyMod', 'numero' => 500100, 'class' => 'modMyMod', 'git' => array('url' => 'https://user:secret@git.example.org/acme/mymod.git'),
+		'dolibarr' => array('min' => '16.0'),
+		'releases' => array(
+			array('version' => '1.2.0', 'ref' => 'v1.2.0', 'zip' => array('url' => 'https://x.example.org/mymod-1.2.0.zip', 'sha256' => str_repeat('a', 64)), 'dolibarr' => array('min' => '20.0')),
+			array('version' => '1.10.0', 'ref' => 'v1.10.0', 'dolibarr' => array('min' => '23.0', 'max' => '24')),
+			array('version' => '1.1.0', 'ref' => 'v1.1.0'),
+		),
+		'channels' => array('dev' => array('ref' => 'main', 'commit' => str_repeat('b', 40), 'version' => '1.11.0-dev'))),
+	array('name' => '../evil'),
+))));
+check('module name normalized, bad name skipped', array('mymod') === array_keys($index['modules']));
+check('releases sorted, highest first', '1.10.0' === $index['modules']['mymod']['releases'][0]['version']);
+check('zip without valid sha256 kept with null sha', null === $index['modules']['mymod']['releases'][2]['zip']);
+
+$m = $index['modules']['mymod'];
+$t = DoliModsLogic::target($m, 'stable', '24.0.4', '8.3.0');
+check('stable on 24 = 1.10.0', '1.10.0' === $t['version']);
+$t = DoliModsLogic::target($m, 'stable', '21.0.1', '8.3.0');
+check('stable on 21 = 1.2.0 (1.10 needs 23)', '1.2.0' === $t['version']);
+$t = DoliModsLogic::target($m, 'stable', '25.0.0', '8.3.0');
+check('stable on 25 = 1.2.0 (1.10 max 24)', '1.2.0' === $t['version']);
+$t = DoliModsLogic::target($m, 'stable', '17.0.0', '8.3.0');
+check('stable on 17 = 1.1.0', '1.1.0' === $t['version']);
+$t = DoliModsLogic::target($m, 'channel:dev', '24.0.4', '8.3.0');
+check('dev channel', 'main' === $t['ref'] && 'channel' === $t['kind']);
+$t = DoliModsLogic::target($m, 'ref:feature-x', '24.0.4', '8.3.0');
+check('a fixed ref through git', 'feature-x' === $t['ref'] && 'ref' === $t['kind']);
+try {
+	DoliModsLogic::parseIndex('{"dolimods": 2, "modules": []}');
+	check('newer format refused', false);
+} catch (InvalidArgumentException $e) {
+	check('newer format refused', true);
+}
+
+// git urls and matching
+check('git urls compared across ssh / https', DoliModsLogic::normalizeGitUrl('git@git.example.org:acme/MyMod.git') === DoliModsLogic::normalizeGitUrl('https://user:pw@git.example.org/acme/mymod'));
+check('credentials stripped', 'https://git.example.org/acme/mymod.git' === DoliModsLogic::stripCredentials('https://user:secret@git.example.org/acme/mymod.git'));
+$match = DoliModsLogic::match(array('name' => 'other', 'numero' => 500100, 'class' => 'modMyMod', 'remote' => null), array(7 => $index));
+check('matched by number', 'numero' === $match['by'] && 7 === $match['repository']);
+$match = DoliModsLogic::match(array('name' => 'other', 'numero' => 1, 'class' => 'modOther', 'remote' => 'git@git.example.org:acme/mymod.git'), array(7 => $index));
+check('matched by git remote', 'git' === $match['by']);
+check('no match', null === DoliModsLogic::match(array('name' => 'zz', 'numero' => 2, 'class' => 'modZz', 'remote' => null), array(7 => $index)));
+
+// git on disk
+$tmp = sys_get_temp_dir().'/dolimods-test-'.bin2hex(random_bytes(4));
+mkdir($tmp.'/repo/.git/refs/heads', 0777, true);
+mkdir($tmp.'/repo/.git/refs/tags', 0777, true);
+file_put_contents($tmp.'/repo/.git/HEAD', "ref: refs/heads/main\n");
+file_put_contents($tmp.'/repo/.git/refs/heads/main', str_repeat('c', 40)."\n");
+file_put_contents($tmp.'/repo/.git/refs/tags/v1.0', str_repeat('c', 40)."\n");
+file_put_contents($tmp.'/repo/.git/config', "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = https://tok@git.example.org/acme/mymod.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n");
+$g = DoliModsLogic::gitInfo($tmp.'/repo');
+check('repository read on disk', 'repository' === $g['kind'] && 'main' === $g['branch'] && 'v1.0' === $g['tag'] && 'https://git.example.org/acme/mymod.git' === $g['remote']);
+mkdir($tmp.'/super/.git/modules/mod', 0777, true);
+mkdir($tmp.'/super/mod', 0777, true);
+file_put_contents($tmp.'/super/mod/.git', "gitdir: ../.git/modules/mod\n");
+file_put_contents($tmp.'/super/.git/modules/mod/HEAD', str_repeat('d', 40)."\n");
+file_put_contents($tmp.'/super/.git/modules/mod/packed-refs', "# pack-refs with: peeled\n".str_repeat('e', 40)." refs/tags/v2.0\n^".str_repeat('d', 40)."\n");
+$g = DoliModsLogic::gitInfo($tmp.'/super/mod');
+check('submodule, detached on an annotated tag', 'submodule' === $g['kind'] && 'v2.0' === $g['tag'] && null === $g['branch']);
+check('not under git', null === DoliModsLogic::gitInfo($tmp));
+exec('rm -rf '.escapeshellarg($tmp));
+
+// reactivation
+check('last activation version read', '1.2' === DoliModsLogic::lastActivationVersion('{"authorid":1,"ip":"","lastactivationversion":"1.2"}'));
+check('no note', null === DoliModsLogic::lastActivationVersion(null));
+
+echo $fails ? "\n$fails échec(s)\n" : "\ntout est vert\n";
+exit($fails ? 1 : 0);
