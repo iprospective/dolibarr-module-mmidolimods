@@ -10,7 +10,7 @@ installés hors du cœur, la façon dont ils sont installés (dépôt git, submo
 rapproche des dépôts, dit ce qui peut être mis à jour et quels modules sont à réactiver après une mise à
 jour. Aucune dépendance à d'autres modules MMI : c'est lui qui les installe.
 
-État : lot 1 (lecture, réactivation). L'installation et la mise à jour (zip, git) viennent au lot 2.
+État : lots 1 et 2 (lecture, réactivation, installation et mise à jour par zip ou git, retour arrière). Reste le lot 3, côté dolimods.org (clés, index généré).
 
 ## 2. Carte fonctionnalité → code
 
@@ -19,6 +19,7 @@ jour. Aucune dépendance à d'autres modules MMI : c'est lui qui les installe.
 | mmidolimods.repositories | Dépôts, index, cache | `admin/setup.php`, `DoliModsRepository` | `llx_mmidolimods_repository` | `MMIDOLIMODS_CACHE_HOURS`, `MMIDOLIMODS_ALLOW_LOCAL_URL` | `test/unit/logic_test.php` (lecture d'index) |
 | mmidolimods.inventory | Inventaire, rapprochement | `modules.php`, `DoliModsInventory::installed()`, `DoliModsLogic::gitInfo()`, `::match()` | — | — | idem (git sur disque, rapprochement) |
 | mmidolimods.updates | Version suivie et proposée | `modules.php`, `DoliModsInventory::overview()`, `DoliModsLogic::target()` | `llx_mmidolimods_tracking` | — | idem (choix de version, compatibilité) |
+| mmidolimods.install | Installer, mettre à jour, revenir en arrière | `modules.php`, `DoliModsInstaller` | `llx_mmidolimods_tracking` (version installée), `<documents>/mmidolimods/backup/` | — | `test/unit/installer_test.php` |
 | mmidolimods.reactivation | À réactiver, réactiver | `modules.php`, `DoliModsInventory::reactivate()` | note de `MAIN_MODULE_<NAME>` (cœur) | — | idem (lecture de la note) |
 
 `class/dolimodslogic.class.php` ne dépend pas de Dolibarr : c'est ce que testent les tests unitaires.
@@ -57,12 +58,20 @@ Administrateurs seulement. Menu : Accueil › Configuration › « Modules : dé
   vers le site de chaque éditeur.
 - Les descripteurs des modules sont lus comme le fait la page des modules du cœur (inclusion de la
   classe) ; aucun autre code de module n'est exécuté.
-- Lot 2 : zip installé seulement avec une empreinte sha256 vérifiée, extraction sans chemin sortant,
-  sauvegarde de la version remplacée.
+- Zip installé seulement avec une empreinte sha256 vérifiée ; extraction entrée par entrée, refusant les
+  chemins absolus ou sortants (« .. ») et les liens symboliques ; le descripteur doit être celui du module
+  attendu (classe, numéro) ; 100 Mo au plus.
+- Version remplacée déplacée dans `<documents>/mmidolimods/backup/`, remise en place si l'installation
+  échoue ; un bouton y revient plus tard.
+- Git lancé sans shell (`proc_open` avec tableau d'arguments), `GIT_TERMINAL_PROMPT=0` ; `git status`
+  doit être propre avant toute mise à jour ; `safe.directory` limité au dossier du module, pour la
+  commande seulement ; la clé du dépôt passe en `http.extraHeader` uniquement vers l'hôte de l'index.
+- Un submodule mis à jour déplace le pointeur du dépôt parent : à committer côté parent.
 
 ## 8. Tests
 
 ```bash
-php test/unit/logic_test.php
+php test/unit/logic_test.php                       # sans Dolibarr
+php test/unit/installer_test.php /chemin/htdocs     # extraction et contrôles des archives
 ```
 Index de test : `test/fixtures/index.json` (un dépôt local, avec `MMIDOLIMODS_ALLOW_LOCAL_URL=1`).

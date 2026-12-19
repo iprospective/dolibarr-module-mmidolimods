@@ -13,7 +13,8 @@ perso, ou tout serveur qui publie un index au format DoliMods.
   configuration.
 - **url_last_version** : pour les modules qui ne sont dans aucun dépôt, la version annoncée par leur éditeur.
 
-En cours : l'installation et la mise à jour depuis Dolibarr (archive zip vérifiée, ou git quand le module
-est déjà un dépôt git).
+- **Installer, mettre à jour, revenir en arrière** : par archive zip (empreinte vérifiée, ancienne version
+  mise de côté) ou par git quand le module est déjà un dépôt git ou que la version n'existe qu'en git ; un
+  module modifié localement n'est jamais écrasé.
 
 Compatibilité : Dolibarr 16 et suivants, PHP 7.4 et suivants. Licence GPL v3 ou ultérieure.

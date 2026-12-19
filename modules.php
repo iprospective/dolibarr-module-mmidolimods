@@ -47,6 +47,7 @@ if (!$res) {
 }
 require_once __DIR__.'/lib/mmidolimods.lib.php';
 require_once __DIR__.'/class/dolimodsinventory.class.php';
+require_once __DIR__.'/class/dolimodsinstaller.class.php';
 
 /** @var Conf $conf */
 /** @var DoliDB $db */
@@ -86,6 +87,45 @@ if ('settrack' === $action) {
 
 $repositories = DoliModsRepository::fetchAll($db, true);
 $overview = $inventory->overview($repositories, 'refresh' === $action);
+
+// install or update: the version shown on the page, from the repository it comes from
+if ('confirm_install' === $action && GETPOST('confirm', 'alpha') === 'yes') {
+	$installed = isset($overview['installed'][$module]) ? $overview['installed'][$module] : null;
+	$entry = null;
+	if (null !== $installed && null !== $installed['match'] && null !== $installed['target']) {
+		$entry = array('repository' => $installed['match']['repository'], 'module' => $installed['match']['module'], 'target' => $installed['target']);
+	} else {
+		foreach ($overview['available'] as $a) {
+			if ($a['module']['name'] === $module && null !== $a['target'] && (int) $a['repository'] === (int) GETPOST('repository', 'int')) {
+				$entry = $a;
+			}
+		}
+	}
+	$installer = new DoliModsInstaller($db);
+	if (null === $entry) {
+		setEventMessages($langs->trans('MMIDoliModsErrorNothingToInstall'), null, 'errors');
+	} elseif ($installer->install($module, $entry['module'], $entry['target'], $repositories[$entry['repository']], $installed, null !== $installed ? $installed['tracking']['method'] : 'auto')) {
+		$msg = $langs->trans(null !== $installed ? 'MMIDoliModsUpdated' : 'MMIDoliModsInstalled', $module, (string) (null !== $entry['target']['version'] ? $entry['target']['version'] : $entry['target']['ref']));
+		setEventMessages($msg, array_map('dol_escape_htmltag', $installer->log), 'mesgs');
+		if (null !== $installed && $installed['enabled']) {
+			setEventMessages($langs->trans('MMIDoliModsThinkReactivate', $module), null, 'warnings');
+		}
+	} else {
+		setEventMessages($langs->trans('MMIDoliModsInstallFailed', $module).' : '.$langs->trans($installer->error), array_map('dol_escape_htmltag', $installer->log), 'errors');
+	}
+	header('Location: '.$_SERVER['PHP_SELF'].'#mod-'.$module);
+	exit;
+}
+if ('confirm_restore' === $action && GETPOST('confirm', 'alpha') === 'yes' && isset($overview['installed'][$module])) {
+	$installer = new DoliModsInstaller($db);
+	if ($installer->restore($overview['installed'][$module], GETPOST('backup', 'alphanohtml'))) {
+		setEventMessages($langs->trans('MMIDoliModsRestored', $module), null);
+	} else {
+		setEventMessages($langs->trans('MMIDoliModsRestoreFailed', $module).' : '.$langs->trans($installer->error), null, 'errors');
+	}
+	header('Location: '.$_SERVER['PHP_SELF'].'#mod-'.$module);
+	exit;
+}
 $lastVersions = array();
 if ('checkurls' === $action) {
 	foreach ($overview['installed'] as $name => $m) {
@@ -100,6 +140,14 @@ llxHeader('', $langs->trans('MMIDoliModsMenu'), '', '', 0, 0, '', '', '', 'mod-m
 print load_fiche_titre($langs->trans('MMIDoliModsMenu'), '', 'technic');
 print dol_get_fiche_head(mmidolimods_prepare_head(), 'modules', '', -1, 'technic');
 
+if ('install' === $action) {
+	$what = isset($overview['installed'][$module]) ? 'MMIDoliModsConfirmUpdate' : 'MMIDoliModsConfirmInstall';
+	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&repository='.((int) GETPOST('repository', 'int')), $langs->trans(isset($overview['installed'][$module]) ? 'MMIDoliModsUpdate' : 'MMIDoliModsInstall'), $langs->trans($what, $module, dol_escape_htmltag(GETPOST('version', 'alphanohtml'))), 'confirm_install', '', 0, 1);
+}
+if ('restore' === $action) {
+	$backup = GETPOST('backup', 'alphanohtml');
+	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&backup='.urlencode($backup), $langs->trans('MMIDoliModsRestore'), $langs->trans('MMIDoliModsConfirmRestore', $module, dol_escape_htmltag($backup)), 'confirm_restore', '', 0, 1);
+}
 if ('reactivate' === $action) {
 	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module), $langs->trans('MMIDoliModsReactivate'), $langs->trans('MMIDoliModsConfirmReactivate', $module), 'confirm_reactivate', '', 0, 1);
 }
@@ -190,7 +238,20 @@ foreach ($overview['installed'] as $name => $m) {
 		$badges[] = '<span class="badge badge-status4">'.$langs->trans('MMIDoliModsUpToDate').'</span>';
 	}
 	print '<td class="center">'.implode(' ', $badges).'</td>';
-	print '<td class="right nowraponall">'.($m['needs_reactivation'] ? '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=reactivate&module='.urlencode($name).'&token='.newToken().'">'.$langs->trans('MMIDoliModsReactivate').'</a>' : '').'</td>';
+	$buttons = '';
+	if ($m['update'] && null !== $m['target'] && ($m['writable'] || null !== $m['git'])) {
+		$v = null !== $m['target']['version'] ? $m['target']['version'] : $m['target']['ref'];
+		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($name).'&version='.urlencode((string) $v).'&token='.newToken().'">'.$langs->trans('MMIDoliModsUpdate').'</a>';
+	}
+	if ($m['needs_reactivation']) {
+		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=reactivate&module='.urlencode($name).'&token='.newToken().'">'.$langs->trans('MMIDoliModsReactivate').'</a>';
+	}
+	if (null === $m['git']) {
+		foreach (array_slice(DoliModsInstaller::backups($name), 0, 1, true) as $b => $date) {
+			$buttons .= '<br><a class="small" href="'.$_SERVER['PHP_SELF'].'?action=restore&module='.urlencode($name).'&backup='.urlencode($b).'&token='.newToken().'" title="'.dol_escape_htmltag($b).'">'.$langs->trans('MMIDoliModsRestoreTo', dol_print_date($date, 'dayhour')).'</a>';
+		}
+	}
+	print '<td class="right nowraponall">'.$buttons.'</td>';
 	print '</tr>';
 }
 if (empty($overview['installed'])) {
@@ -202,14 +263,16 @@ print '</table></div>';
 if (!empty($overview['available'])) {
 	print '<br>'.load_fiche_titre($langs->trans('MMIDoliModsNotInstalled'), '', '');
 	print '<div class="div-table-responsive"><table class="noborder centpercent">';
-	print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsRepository').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th></tr>';
+	print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsRepository').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
 	foreach ($overview['available'] as $a) {
 		$mod = $a['module'];
 		$t = $a['target'];
 		print '<tr class="oddeven"><td><span class="bold">'.dol_escape_htmltag($mod['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($mod['name']).($mod['numero'] ? ' · n° '.((int) $mod['numero']) : '').($mod['editor'] ? ' · '.dol_escape_htmltag($mod['editor']) : '').'</span></td>';
 		print '<td class="small">'.dol_escape_htmltag(dol_trunc($mod['description'], 160)).'</td>';
 		print '<td>'.dol_escape_htmltag($repositories[$a['repository']]->label).'</td>';
-		print '<td>'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] ? $t['version'] : $t['ref'])) : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>').'</td></tr>';
+		print '<td>'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] ? $t['version'] : $t['ref'])) : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>').'</td>';
+		$installable = null !== $t && $t['compatible'] && ((null !== $t['zip'] && null !== $t['zip']['sha256']) || (null !== $mod['git'] && null !== $t['ref']));
+		print '<td class="right">'.($installable ? '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($mod['name']).'&repository='.((int) $a['repository']).'&version='.urlencode((string) (null !== $t['version'] ? $t['version'] : $t['ref'])).'&token='.newToken().'">'.$langs->trans('MMIDoliModsInstall').'</a>' : '').'</td></tr>';
 	}
 	print '</table></div>';
 }

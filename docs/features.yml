@@ -45,6 +45,18 @@ features:
     data: {tables: [llx_mmidolimods_tracking], columns: [], extrafields: []}
     permissions: [admin]
     tests: [test/unit/logic_test.php]
+  - id: mmidolimods.install
+    title: {fr: "Installer, mettre à jour, revenir en arrière", en: "Install, update, go back"}
+    summary:
+      fr: "Installe ou met à jour un module par archive zip vérifiée (sha256) ou par git, met la version remplacée de côté et permet d'y revenir ; ne touche jamais un module modifié localement."
+      en: "Installs or updates a module from a checked zip (sha256) or with git, sets the replaced version aside and allows going back to it; never touches a module changed locally."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: modules.php}
+    data: {tables: [llx_mmidolimods_tracking], columns: [], extrafields: []}
+    permissions: [admin]
+    tests: [test/unit/installer_test.php]
   - id: mmidolimods.reactivation
     title: {fr: "Modules à réactiver", en: "Modules to reactivate"}
     summary:
