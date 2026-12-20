@@ -106,7 +106,9 @@ branche par défaut.
   `releases`), un canal (`dev`…), ou une ref fixe (étiquette, branche, commit) choisie par
   l'administrateur.
 - **Méthode** : zip, ou git si la source suivie est git ou si le module installé est déjà un
-  dépôt git ou un submodule (on ne l'écrase pas : fetch + checkout de la ref).
+  dépôt git ou un submodule (on ne l'écrase pas : fetch + checkout de la ref). La source du fetch est
+  `git.url` de l'index quand il y en a une, sinon le remote `origin` du module — souvent inutilisable
+  par l'utilisateur du serveur web (alias ssh, clé personnelle).
 - **Rapprochement** d'un module installé avec un index : numéro, puis URL git, puis nom.
 - **Réactivation** : Dolibarr (≥ 15) note la version de la dernière activation
   (`lastactivationversion` dans la note de `MAIN_MODULE_<NAME>`) ; un module dont la

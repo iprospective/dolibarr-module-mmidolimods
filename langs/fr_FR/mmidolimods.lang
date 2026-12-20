@@ -108,3 +108,5 @@ MMIDoliModsErrorNoGitUrl = ce module n'a pas de dépôt git dans l'index
 MMIDoliModsErrorRestoreGit = un module suivi en git revient en arrière par git
 MMIDoliModsErrorNoBackup = sauvegarde introuvable
 MMIDoliModsErrorGitStatus = git ne peut pas lire le dépôt du module (droits du serveur web ?)
+MMIDoliModsErrorGitSourceUnreachable = le dépôt git du module indiqué par son dépôt de modules est injoignable par le serveur web (adresse, accès ou clé)
+MMIDoliModsErrorGitOriginUnreachable = le remote « origin » du module n'est pas joignable par l'utilisateur du serveur web (alias ssh, clé personnelle…) : donnez une URL git (https) au module dans son dépôt de modules, ou mettez-le à jour à la main

@@ -434,28 +434,52 @@ class DoliModsInstaller
 
 			return false;
 		}
-		$remote = $installed['git']['remote'];
-		$fetch = self::run(array_merge(array('git'), self::gitAuth($remote, $repo), array('fetch', '--tags', '--prune', 'origin')), $dir);
-		$this->log[] = 'git fetch: '.$fetch['out'];
+		// the source is the git URL the repository gives for the module: the remote « origin » of a module is
+		// often usable by its developer only (an ssh alias, a key) and not by the user of the web server
+		$source = null !== $module['git'] ? $module['git'] : null;
+		$auth = self::gitAuth(null !== $source ? $source : $installed['git']['remote'], $repo);
+		if (null !== $source && !preg_match('#^[a-z+]+://#i', $source) && is_dir($source)) {
+			$auth = array_merge($auth, array('-c', 'safe.directory='.$source)); // a repository on this machine
+		}
+		if (null !== $source) {
+			$fetch = self::run(array_merge(array('git'), $auth, array('fetch', '--tags', '--', $source, $ref)), $dir);
+		} else {
+			$fetch = self::run(array_merge(array('git'), $auth, array('fetch', '--tags', '--prune', 'origin')), $dir);
+		}
+		$this->log[] = 'git fetch '.(null !== $source ? DoliModsLogic::stripCredentials($source) : 'origin').' '.$ref.': '.$fetch['out'];
 		if (0 !== $fetch['code']) {
-			$this->error = 'MMIDoliModsErrorGitFetch';
+			$this->error = preg_match('/Could not resolve hostname|Permission denied \(publickey|Host key verification failed|could not read Username|Authentication failed|terminal prompts disabled/i', $fetch['out'])
+				? (null !== $source ? 'MMIDoliModsErrorGitSourceUnreachable' : 'MMIDoliModsErrorGitOriginUnreachable')
+				: 'MMIDoliModsErrorGitFetch';
 
 			return false;
 		}
-		// a branch is followed (checkout + fast forward), a tag or a commit is checked out as it is
-		$isBranch = 0 === self::run(array('git', 'show-ref', '--verify', '--quiet', 'refs/remotes/origin/'.$ref), $dir)['code'];
-		if ($isBranch) {
-			$co = self::run(array('git', 'checkout', $ref), $dir);
-			if (0 !== $co['code']) {
-				$co = self::run(array('git', 'checkout', '-b', $ref, 'origin/'.$ref), $dir);
+		if (null !== $source) {
+			// what was fetched is FETCH_HEAD: the branch followed moves forward, anything else is checked out as it is
+			$current = self::run(array('git', 'rev-parse', '--abbrev-ref', 'HEAD'), $dir)['out'];
+			if ($current === $ref) {
+				$co = self::run(array('git', 'merge', '--ff-only', 'FETCH_HEAD'), $dir);
+			} else {
+				$co = self::run(array('git', '-c', 'advice.detachedHead=false', 'checkout', '--detach', null !== $target['commit'] ? $target['commit'] : 'FETCH_HEAD'), $dir);
 			}
-			$merge = 0 === $co['code'] ? self::run(array('git', 'merge', '--ff-only', 'origin/'.$ref), $dir) : $co;
-			$this->log[] = 'git checkout '.$ref.': '.$merge['out'];
-			$ok = 0 === $merge['code'];
-		} else {
-			$co = self::run(array('git', '-c', 'advice.detachedHead=false', 'checkout', null !== $target['commit'] ? $target['commit'] : $ref), $dir);
 			$this->log[] = 'git checkout '.$ref.': '.$co['out'];
 			$ok = 0 === $co['code'];
+		} else {
+			// a branch is followed (checkout + fast forward), a tag or a commit is checked out as it is
+			$isBranch = 0 === self::run(array('git', 'show-ref', '--verify', '--quiet', 'refs/remotes/origin/'.$ref), $dir)['code'];
+			if ($isBranch) {
+				$co = self::run(array('git', 'checkout', $ref), $dir);
+				if (0 !== $co['code']) {
+					$co = self::run(array('git', 'checkout', '-b', $ref, 'origin/'.$ref), $dir);
+				}
+				$merge = 0 === $co['code'] ? self::run(array('git', 'merge', '--ff-only', 'origin/'.$ref), $dir) : $co;
+				$this->log[] = 'git checkout '.$ref.': '.$merge['out'];
+				$ok = 0 === $merge['code'];
+			} else {
+				$co = self::run(array('git', '-c', 'advice.detachedHead=false', 'checkout', null !== $target['commit'] ? $target['commit'] : $ref), $dir);
+				$this->log[] = 'git checkout '.$ref.': '.$co['out'];
+				$ok = 0 === $co['code'];
+			}
 		}
 		if (!$ok) {
 			$this->error = 'MMIDoliModsErrorGitCheckout';

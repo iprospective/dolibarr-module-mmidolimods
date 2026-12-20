@@ -12,6 +12,7 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Mise à jour par git d'un module dont le remote « origin » n'est utilisable que par son développeur (alias ssh, clé personnelle) : la source est l'URL git que donne le dépôt de modules ; un remote injoignable par le serveur web est expliqué. `build-index.php --git-local` publie le dossier du module pour les instances de la même machine.
 - Un submodule qui garde son propre dossier `.git` (non absorbé) est reconnu comme submodule : le dépôt parent le déclare dans son `.gitmodules`.
 - Un module installé suit le dépôt d'où il vient et sa ligne de versions par défaut (le canal « dev » quand le dépôt n'a pas de version stable), au lieu de « stable ».
 - Après un retour arrière, la version notée est celle remise en place.

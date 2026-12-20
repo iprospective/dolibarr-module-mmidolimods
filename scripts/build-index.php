@@ -15,17 +15,20 @@
  *          on any web server: its index.json is the URL of the repository.
  *
  *   php scripts/build-index.php --out=/var/www/repo --base-url=https://repo.example.org [--name="My modules"] \
- *       [--tags=5] [--git-url] /path/to/module1 /path/to/module2 …
+ *       [--tags=5] [--git-url|--git-local] /path/to/module1 /path/to/module2 …
+ *
+ * --git-url publishes the https URL of the remote « origin » (an ssh URL is not published: the web server of
+ * the instances could not use it); --git-local publishes the folder itself, for instances on this machine.
  *
  * Nothing of the modules is run: their descriptor is read as text. Needs git.
  */
 if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
-$opts = getopt('', array('out:', 'base-url:', 'name::', 'tags::', 'git-url', 'help'), $rest);
+$opts = getopt('', array('out:', 'base-url:', 'name::', 'tags::', 'git-url', 'git-local', 'help'), $rest);
 $dirs = array_slice($argv, $rest);
 if (isset($opts['help']) || empty($opts['out']) || empty($opts['base-url']) || empty($dirs)) {
-	fwrite(STDERR, "usage: php build-index.php --out=DIR --base-url=URL [--name=NAME] [--tags=N] [--git-url] MODULE_DIR…\n");
+	fwrite(STDERR, "usage: php build-index.php --out=DIR --base-url=URL [--name=NAME] [--tags=N] [--git-url|--git-local] MODULE_DIR…\n");
 	exit(2);
 }
 $out = rtrim($opts['out'], '/');
@@ -143,7 +146,9 @@ foreach ($dirs as $dir) {
 	if (null !== $d['php']) {
 		$entry['php'] = array('min' => $d['php']);
 	}
-	if (isset($opts['git-url'])) {
+	if (isset($opts['git-local'])) {
+		$entry['git'] = array('url' => realpath($dir));
+	} elseif (isset($opts['git-url'])) {
 		list(, $remote) = git($dir, array('remote', 'get-url', 'origin'));
 		if (preg_match('#^https://#', $remote)) {
 			$entry['git'] = array('url' => preg_replace('#^(https://)[^/@]+@#', '$1', $remote));
