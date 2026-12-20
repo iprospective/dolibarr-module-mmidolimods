@@ -528,7 +528,8 @@ class DoliModsInstaller
 			return false;
 		}
 		$dest = self::customRoot().'/'.$name;
-		if (file_exists($dest)) {
+		// an empty folder (a submodule not initialized, for instance) takes the module; anything else is kept
+		if (file_exists($dest) && (!is_dir($dest) || array() !== array_diff((array) scandir($dest), array('.', '..')) || !@rmdir($dest))) {
 			$this->error = 'MMIDoliModsErrorFolderExists';
 
 			return false;

@@ -17,7 +17,7 @@
 
 ### Corrigé
 - Un module installé par archive sur un canal voit les nouvelles versions de ce canal : le commit installé est retenu et comparé à celui du canal.
-- Un module s'installe dans un dossier vide déjà présent (submodule non initialisé, par exemple).
+- Un module s'installe dans un dossier vide déjà présent (submodule non initialisé, par exemple), par archive comme par git.
 - Un module qui suit « stable » alors que son dépôt ne publie qu'un canal l'indique (« suivre le canal dev ») au lieu de « aucune version compatible ».
 - Mise à jour par git d'un module dont le remote « origin » n'est utilisable que par son développeur (alias ssh, clé personnelle) : la source est l'URL git que donne le dépôt de modules ; un remote injoignable par le serveur web est expliqué. `build-index.php --git-local` publie le dossier du module pour les instances de la même machine.
 - Un submodule qui garde son propre dossier `.git` (non absorbé) est reconnu comme submodule : le dépôt parent le déclare dans son `.gitmodules`.
