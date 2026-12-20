@@ -12,5 +12,6 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Un submodule qui garde son propre dossier `.git` (non absorbé) est reconnu comme submodule : le dépôt parent le déclare dans son `.gitmodules`.
 - Un module installé suit le dépôt d'où il vient et sa ligne de versions par défaut (le canal « dev » quand le dépôt n'a pas de version stable), au lieu de « stable ».
 - Après un retour arrière, la version notée est celle remise en place.

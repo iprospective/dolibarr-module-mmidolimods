@@ -80,6 +80,13 @@ file_put_contents($tmp.'/super/.git/modules/mod/packed-refs', "# pack-refs with:
 $g = DoliModsLogic::gitInfo($tmp.'/super/mod');
 check('submodule, detached on an annotated tag', 'submodule' === $g['kind'] && 'v2.0' === $g['tag'] && null === $g['branch']);
 check('not under git', null === DoliModsLogic::gitInfo($tmp));
+// a submodule keeping its own .git directory, declared by the .gitmodules of its parent
+mkdir($tmp.'/fork/.git', 0777, true);
+mkdir($tmp.'/fork/htdocs/custom/mod/.git', 0777, true);
+file_put_contents($tmp.'/fork/.gitmodules', "[submodule \"htdocs/custom/mod\"]\n\tpath = htdocs/custom/mod\n\turl = gitlab:x/mod.git\n");
+file_put_contents($tmp.'/fork/htdocs/custom/mod/.git/HEAD', "ref: refs/heads/20.0\n");
+$g = DoliModsLogic::gitInfo($tmp.'/fork/htdocs/custom/mod');
+check('submodule with its own .git directory', 'submodule' === $g['kind'] && '20.0' === $g['branch']);
 exec('rm -rf '.escapeshellarg($tmp));
 
 // reactivation

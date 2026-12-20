@@ -252,8 +252,42 @@ class DoliModsLogic
 		if (null !== $info['commit']) {
 			$info['tag'] = self::tagOf($common, $info['commit']);
 		}
+		// a submodule keeping its own .git directory (not absorbed): declared by a parent repository
+		if ('repository' === $kind && null !== self::parentDeclaring($dir)) {
+			$info['kind'] = 'submodule';
+		}
 
 		return $info;
+	}
+
+	/**
+	 * The parent repository whose .gitmodules declares this folder as a submodule.
+	 *
+	 * @param string $dir Folder of the module
+	 * @return string|null folder of the parent repository
+	 */
+	public static function parentDeclaring($dir)
+	{
+		$dir = rtrim($dir, '/');
+		$parent = $dir;
+		for ($i = 0; $i < 8; $i++) {
+			$up = dirname($parent);
+			if ($up === $parent) {
+				return null;
+			}
+			$parent = $up;
+			if (is_file($parent.'/.gitmodules')) {
+				$rel = substr($dir, strlen($parent) + 1);
+				if (preg_match('/^\s*path\s*=\s*'.preg_quote($rel, '/').'\s*$/m', (string) file_get_contents($parent.'/.gitmodules'))) {
+					return $parent;
+				}
+			}
+			if (file_exists($parent.'/.git')) {
+				return null; // the first repository above does not declare it
+			}
+		}
+
+		return null;
 	}
 
 	/**
