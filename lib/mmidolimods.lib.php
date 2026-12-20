@@ -26,6 +26,10 @@ function mmidolimods_prepare_head()
 	$head[$h][1] = $langs->trans('MMIDoliModsTabModules');
 	$head[$h][2] = 'modules';
 	$h++;
+	$head[$h][0] = dol_buildpath('/mmidolimods/search.php', 1);
+	$head[$h][1] = $langs->trans('MMIDoliModsTabSearch');
+	$head[$h][2] = 'search';
+	$h++;
 	$head[$h][0] = dol_buildpath('/mmidolimods/admin/setup.php', 1);
 	$head[$h][1] = $langs->trans('MMIDoliModsTabRepositories');
 	$head[$h][2] = 'repositories';

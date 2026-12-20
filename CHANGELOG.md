@@ -3,6 +3,8 @@
 ## [Non publié]
 
 ### Ajouté
+- Onglet « Rechercher un module » : recherche multicritère (mots-clés, domaine, éditeur, dépôt, compatibilité avec ce Dolibarr, versions stables seulement ; tri par pertinence, nom ou éditeur) et installation facilitée en cascade — le plan (dépendances à installer d'abord, modules du cœur requis, introuvables, conflits) est montré avant toute action ; la case « Activer ensuite » active le module avec ses dépendances.
+- Format d'index : champs `depends` et `conflicts` (noms, ou `{name, core}`), `domains`, `category`.
 - Recherche par mots-clés parmi les modules proposés par les dépôts (nom, libellé, description, éditeur, fonctionnalités ; tous les mots, sans accents ni casse) et pagination par 50 ; chaque module montre ses premières fonctionnalités et un lien vers sa fiche.
 - Format d'index : champ `features` (ce que fait le module).
 - Une mise à jour disponible montre la version visée (« 1.0 → 1.2.0 », ou « 1.0 → 1.0 (5dadcf4) » quand un canal avance sans changer de numéro), et le bouton la nomme (« Mettre à jour vers … »).

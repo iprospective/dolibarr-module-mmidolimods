@@ -101,6 +101,27 @@ check('search in the english label of a feature', DoliModsLogic::matches($mod, '
 check('every word is needed', DoliModsLogic::matches($mod, 'entrepôts acme') && !DoliModsLogic::matches($mod, 'entrepots facture'));
 check('empty search keeps all', DoliModsLogic::matches($mod, '  '));
 
+// multi-criteria search and the plan of an installation with its dependencies
+$deps = DoliModsLogic::parseIndex(json_encode(array('modules' => array(
+	array('name' => 'btp', 'label' => 'BTP', 'description' => 'Chantiers', 'editor' => array('name' => 'Acme'), 'domains' => array(array('code' => 'metiers', 'label' => 'Métiers')),
+		'depends' => array(array('name' => 'facture', 'core' => true), array('name' => 'metre'), array('name' => 'subtotal'), 'ghost'), 'conflicts' => array('oldbtp'),
+		'releases' => array(array('version' => '2.0', 'ref' => 'v2.0'))),
+	array('name' => 'metre', 'label' => 'Métré', 'depends' => array('abricot', 'btp'), 'channels' => array('dev' => array('ref' => 'main', 'commit' => str_repeat('a', 40), 'version' => '1.0'))),
+	array('name' => 'abricot', 'label' => 'Abricot', 'features' => array('Bibliothèque commune'), 'releases' => array(array('version' => '1.2', 'ref' => '1.2'))),
+	array('name' => 'subtotal', 'label' => 'Sous-totaux', 'features' => array('Sous-totaux et titres dans les documents'), 'releases' => array(array('version' => '3.0', 'ref' => '3.0'))),
+))));
+$all = array(1 => $deps);
+check('depends read, core marked', 'facture' === $deps['modules']['btp']['depends'][0]['name'] && $deps['modules']['btp']['depends'][0]['core']);
+$r = DoliModsLogic::search($all, array('q' => 'sous-totaux'), '24.0', '8.3');
+check('search by a feature', 1 === count($r) && 'subtotal' === $r[0]['module']['name']);
+$r = DoliModsLogic::search($all, array('domain' => 'metiers'), '24.0', '8.3');
+check('search by domain', 1 === count($r) && 'btp' === $r[0]['module']['name']);
+$r = DoliModsLogic::search($all, array('stable' => 1, 'sort' => 'name'), '24.0', '8.3');
+check('stable versions only, sorted by name', array('abricot', 'btp', 'subtotal') === array_map(function ($x) { return $x['module']['name']; }, $r));
+$plan = DoliModsLogic::plan('btp', 1, $all, array('oldbtp' => true, 'subtotal' => true), function ($n) { return 'facture' === $n; }, '24.0', '8.3');
+check('plan: dependencies first, in order (abricot, metre, btp)', array('abricot', 'metre', 'btp') === array_column($plan['install'], 'name'));
+check('plan: installed ones skipped, core to activate, missing and conflicts said', array('facture') === $plan['core'] && array('ghost') === $plan['missing'] && array('btp ↔ oldbtp') === $plan['conflicts'] && !$plan['ok']);
+
 // reactivation
 check('last activation version read', '1.2' === DoliModsLogic::lastActivationVersion('{"authorid":1,"ip":"","lastactivationversion":"1.2"}'));
 check('no note', null === DoliModsLogic::lastActivationVersion(null));

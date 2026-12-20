@@ -15,6 +15,9 @@ perso, ou tout serveur qui publie un index au format DoliMods.
   de modules git (une version par étiquette, un canal « dev »), à publier sur n'importe quel serveur web.
 - **url_last_version** : pour les modules qui ne sont dans aucun dépôt, la version annoncée par leur éditeur.
 
+- **Rechercher et installer** (onglet « Rechercher un module ») : mots-clés, domaine, éditeur, dépôt,
+  compatibilité ; un clic installe le module et, d'abord, les modules dont il dépend (plan montré avant),
+  puis peut l'activer avec ses dépendances.
 - **Installer, mettre à jour, revenir en arrière** : par archive zip (empreinte vérifiée, ancienne version
   mise de côté) ou par git quand le module est déjà un dépôt git ou que la version n'existe qu'en git ; un
   module modifié localement n'est jamais écrasé.

@@ -70,6 +70,10 @@ class DoliModsLogic
 				'php' => self::range(isset($m['php']) ? $m['php'] : null),
 				'git' => isset($m['git']['url']) ? (string) $m['git']['url'] : null,
 				'features' => self::features(isset($m['features']) ? $m['features'] : array()),
+				'depends' => self::links(isset($m['depends']) ? $m['depends'] : array()),
+				'conflicts' => self::links(isset($m['conflicts']) ? $m['conflicts'] : array()),
+				'domains' => self::domains(isset($m['domains']) ? $m['domains'] : array()),
+				'category' => isset($m['category']) ? (string) $m['category'] : '',
 				'releases' => $releases,
 				'channels' => $channels,
 				'default_channel' => isset($m['default_channel']) ? strtolower((string) $m['default_channel']) : 'stable',
@@ -103,6 +107,182 @@ class DoliModsLogic
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Dependencies or conflicts: names, or {name, core}.
+	 *
+	 * @param mixed $list From the index
+	 * @return list<array{name: string, core: bool}>
+	 */
+	private static function links($list)
+	{
+		$out = array();
+		foreach (is_array($list) ? $list : array() as $d) {
+			$name = strtolower(is_array($d) ? (string) (isset($d['name']) ? $d['name'] : '') : (string) $d);
+			if (preg_match('/^[a-z0-9_]{1,64}$/', $name)) {
+				$out[$name] = array('name' => $name, 'core' => is_array($d) && !empty($d['core']));
+			}
+		}
+
+		return array_values($out);
+	}
+
+	/**
+	 * @param mixed $list From the index: {code, label}
+	 * @return list<array{code: string, label: string}>
+	 */
+	private static function domains($list)
+	{
+		$out = array();
+		foreach (is_array($list) ? $list : array() as $d) {
+			if (is_array($d) && isset($d['code']) && preg_match('/^[a-z0-9_-]{1,40}$/', (string) $d['code'])) {
+				$out[] = array('code' => (string) $d['code'], 'label' => isset($d['label']) ? (string) $d['label'] : (string) $d['code']);
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The modules of the indexes matching a search, the most relevant first.
+	 *
+	 * @param array  $indexes  repository id => parsed index
+	 * @param array  $criteria q (words), repository (id), domain (code), editor (text), compatible (bool), stable (bool), sort (relevance|name|editor)
+	 * @param string $dolibarr DOL_VERSION
+	 * @param string $php      PHP_VERSION
+	 * @return list<array{repository: int, module: array, target: ?array, score: int}>
+	 */
+	public static function search(array $indexes, array $criteria, $dolibarr, $php)
+	{
+		$q = isset($criteria['q']) ? (string) $criteria['q'] : '';
+		$words = preg_split('/[\s,;]+/u', self::fold($q), -1, PREG_SPLIT_NO_EMPTY);
+		$out = array();
+		$seen = array();
+		foreach ($indexes as $repoId => $index) {
+			if (!empty($criteria['repository']) && (int) $criteria['repository'] !== (int) $repoId) {
+				continue;
+			}
+			foreach ($index['modules'] as $name => $m) {
+				if (isset($seen[$name])) {
+					continue; // the first repository (by position) that has it
+				}
+				if (!self::matches($m, $q)) {
+					continue;
+				}
+				if (!empty($criteria['domain']) && !in_array($criteria['domain'], array_column($m['domains'], 'code'), true)) {
+					continue;
+				}
+				if (!empty($criteria['editor']) && false === strpos(self::fold($m['editor']), self::fold($criteria['editor']))) {
+					continue;
+				}
+				$target = self::defaultTarget($m, $dolibarr, $php);
+				if (!empty($criteria['compatible']) && (null === $target || !$target['compatible'])) {
+					continue;
+				}
+				if (!empty($criteria['stable']) && empty($m['releases'])) {
+					continue;
+				}
+				// relevance: a word in the name or label weighs 3, in a feature 2, elsewhere 1
+				$score = 0;
+				$head = self::fold($m['name'].' '.$m['label']);
+				$feat = self::fold(implode(' ', array_column($m['features'], 'label')).' '.implode(' ', array_filter(array_column($m['features'], 'en'))));
+				foreach ($words as $w) {
+					$score += false !== strpos($head, $w) ? 3 : (false !== strpos($feat, $w) ? 2 : 1);
+				}
+				$seen[$name] = true;
+				$out[] = array('repository' => (int) $repoId, 'module' => $m, 'target' => $target, 'score' => $score);
+			}
+		}
+		$sort = isset($criteria['sort']) ? $criteria['sort'] : 'relevance';
+		usort($out, function ($a, $b) use ($sort) {
+			if ('editor' === $sort) {
+				return array(self::fold($a['module']['editor']), $a['module']['name']) <=> array(self::fold($b['module']['editor']), $b['module']['name']);
+			}
+			if ('name' === $sort) {
+				return strcmp(self::fold($a['module']['label']), self::fold($b['module']['label']));
+			}
+
+			return array($b['score'], count($b['module']['features'])) <=> array($a['score'], count($a['module']['features'])) ?: strcmp($a['module']['name'], $b['module']['name']);
+		});
+
+		return $out;
+	}
+
+	/**
+	 * What installing a module takes: the modules it depends on that are not there, found in the
+	 * repositories and installed first (their own dependencies before them), the modules of the core to
+	 * activate, what cannot be found, the conflicts with what is installed.
+	 *
+	 * @param string   $name      Module to install
+	 * @param int      $repoId    Its repository
+	 * @param array    $indexes   repository id => parsed index (the first ones first)
+	 * @param array    $installed name => true for the modules there
+	 * @param callable $isCore    function (string $name): bool — a module of the core of this Dolibarr
+	 * @param string   $dolibarr  DOL_VERSION
+	 * @param string   $php       PHP_VERSION
+	 * @return array{install: list<array{name: string, repository: int, module: array, target: array}>, core: list<string>, missing: list<string>, conflicts: list<string>, ok: bool}
+	 */
+	public static function plan($name, $repoId, array $indexes, array $installed, $isCore, $dolibarr, $php)
+	{
+		$plan = array('install' => array(), 'core' => array(), 'missing' => array(), 'conflicts' => array());
+		$visiting = array();
+		$done = array();
+		$find = function ($n, $preferred) use ($indexes) {
+			if (null !== $preferred && isset($indexes[$preferred]['modules'][$n])) {
+				return array($preferred, $indexes[$preferred]['modules'][$n]);
+			}
+			foreach ($indexes as $id => $index) {
+				if (isset($index['modules'][$n])) {
+					return array($id, $index['modules'][$n]);
+				}
+			}
+
+			return null;
+		};
+		$visit = function ($n, $preferred, $depth) use (&$visit, &$plan, &$visiting, &$done, $find, $installed, $isCore, $dolibarr, $php) {
+			if (isset($done[$n]) || isset($visiting[$n]) || $depth > 10) {
+				return; // already planned, or a loop
+			}
+			$visiting[$n] = true;
+			$found = $find($n, $preferred);
+			if (null === $found) {
+				$plan['missing'][] = $n;
+				unset($visiting[$n]);
+
+				return;
+			}
+			list($id, $m) = $found;
+			foreach ($m['depends'] as $d) {
+				if (isset($installed[$d['name']]) || isset($done[$d['name']])) {
+					continue;
+				}
+				if ($d['core'] || call_user_func($isCore, $d['name'])) {
+					if (!in_array($d['name'], $plan['core'], true)) {
+						$plan['core'][] = $d['name'];
+					}
+					continue;
+				}
+				$visit($d['name'], $id, $depth + 1);
+			}
+			foreach ($m['conflicts'] as $c) {
+				if (isset($installed[$c['name']])) {
+					$plan['conflicts'][] = $n.' ↔ '.$c['name'];
+				}
+			}
+			$target = self::defaultTarget($m, $dolibarr, $php);
+			if (null === $target) {
+				$plan['missing'][] = $n;
+			} else {
+				$plan['install'][] = array('name' => $n, 'repository' => (int) $id, 'module' => $m, 'target' => $target);
+			}
+			$done[$n] = true;
+			unset($visiting[$n]);
+		};
+		$visit(strtolower($name), $repoId, 0);
+		$plan['ok'] = empty($plan['missing']) && empty($plan['conflicts']);
+
+		return $plan;
 	}
 
 	/**
@@ -206,6 +386,26 @@ class DoliModsLogic
 		};
 
 		return version_compare($norm($a), $norm($b));
+	}
+
+	/**
+	 * The version to install when nothing is chosen: the default of the module, else a channel when it
+	 * publishes no stable version.
+	 *
+	 * @param array  $module   Module of the index
+	 * @param string $dolibarr DOL_VERSION
+	 * @param string $php      PHP_VERSION
+	 * @return array|null
+	 */
+	public static function defaultTarget(array $module, $dolibarr, $php)
+	{
+		$t = self::target($module, '', $dolibarr, $php);
+		if (null === $t && empty($module['releases']) && !empty($module['channels'])) {
+			$names = array_keys($module['channels']);
+			$t = self::target($module, 'channel:'.(isset($module['channels']['dev']) ? 'dev' : $names[0]), $dolibarr, $php);
+		}
+
+		return $t;
 	}
 
 	/**

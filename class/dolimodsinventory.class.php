@@ -161,14 +161,13 @@ class DoliModsInventory
 	}
 
 	/**
-	 * The whole picture: installed modules with their repository and the version they could move to, then
-	 * the modules of the repositories that are not installed.
+	 * The indexes of the repositories (cached), in the order of the repositories.
 	 *
 	 * @param DoliModsRepository[] $repositories Active repositories
-	 * @param bool                 $refresh      Read the indexes again
-	 * @return array{installed: array, available: array, errors: array<int, string>}
+	 * @param bool                 $refresh      Read them again
+	 * @return array{0: array<int, array>, 1: array<int, string>} indexes, errors by repository
 	 */
-	public function overview(array $repositories, $refresh = false)
+	public function indexes(array $repositories, $refresh = false)
 	{
 		$indexes = array();
 		$errors = array();
@@ -183,6 +182,33 @@ class DoliModsInventory
 			}
 			$indexes[$id] = $index;
 		}
+
+		return array($indexes, $errors);
+	}
+
+	/** @return array<string, string> the modules of the core of this Dolibarr, name => class */
+	public static function coreModules()
+	{
+		$out = array();
+		foreach ((array) glob(DOL_DOCUMENT_ROOT.'/core/modules/mod*.class.php') as $f) {
+			$class = basename($f, '.class.php');
+			$out[strtolower(substr($class, 3))] = $class;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The whole picture: installed modules with their repository and the version they could move to, then
+	 * the modules of the repositories that are not installed.
+	 *
+	 * @param DoliModsRepository[] $repositories Active repositories
+	 * @param bool                 $refresh      Read the indexes again
+	 * @return array{installed: array, available: array, errors: array<int, string>}
+	 */
+	public function overview(array $repositories, $refresh = false)
+	{
+		list($indexes, $errors) = $this->indexes($repositories, $refresh);
 		$tracking = $this->tracking();
 		$installed = $this->installed();
 		$known = array();
@@ -222,7 +248,7 @@ class DoliModsInventory
 				if (isset($known[$id.':'.$name]) || isset($installed[$name])) {
 					continue;
 				}
-				$available[] = array('repository' => $id, 'module' => $mod, 'target' => DoliModsLogic::target($mod, '', DOL_VERSION, PHP_VERSION));
+				$available[] = array('repository' => $id, 'module' => $mod, 'target' => DoliModsLogic::defaultTarget($mod, DOL_VERSION, PHP_VERSION));
 			}
 		}
 

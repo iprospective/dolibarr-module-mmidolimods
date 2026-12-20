@@ -90,6 +90,8 @@ Un module sans étiquette n'est proposé que sur son canal `dev`.
 | `features` | non | Ce que fait le module : une liste de chaînes, ou d'objets `{"ref": "…", "fr": "…", "en": "…"}`. Affichées et cherchées par la recherche par mots-clés. |
 | `dolibarr.min` / `dolibarr.max`, `php.min` | non | Compatibilité du module (une version peut la préciser). |
 | `git.url` | non | Dépôt git du module (installation et mise à jour par git). |
+| `depends`, `conflicts` | non | Modules dont il dépend, avec lesquels il est en conflit : noms, ou `{"name": "…", "core": true}` pour un module du cœur. Une dépendance hors du cœur est cherchée dans les dépôts et installée avant le module. |
+| `domains`, `category` | non | Domaines (`{"code": "ventes", "label": "Ventes"}`, le principal d'abord) et catégorie : critères de la recherche. |
 | `releases[]` | non | Versions stables, de la plus récente à la plus ancienne ou non triées. |
 | `channels` | non | Autres canaux, nommés (`dev`, `beta`…) : une ref git suivie, sa version et son commit. |
 | `default_channel` | non | `stable` (défaut) ou le nom d'un canal. |

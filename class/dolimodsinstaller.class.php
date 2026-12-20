@@ -160,6 +160,71 @@ class DoliModsInstaller
 		}
 	}
 
+	/**
+	 * Carries out a plan (DoliModsLogic::plan): the modules in order, dependencies first, stopping at the
+	 * first failure; then, when asked, the module enabled the way the page of the modules of Dolibarr does
+	 * it — with its dependencies, those of the core and those just installed.
+	 *
+	 * @param array                $plan         The plan
+	 * @param DoliModsRepository[] $repositories Repositories by id
+	 * @param string|null          $activate     Name of the module to enable afterwards, or null
+	 * @return array{ok: bool, installed: list<string>, failed: ?string, activated: bool}
+	 */
+	public function installPlan(array $plan, array $repositories, $activate = null)
+	{
+		$out = array('ok' => false, 'installed' => array(), 'failed' => null, 'activated' => false);
+		foreach ($plan['install'] as $step) {
+			if (!isset($repositories[$step['repository']])) {
+				$out['failed'] = $step['name'];
+				$this->error = 'MMIDoliModsErrorNoRepository';
+
+				return $out;
+			}
+			$this->log[] = '— '.$step['name'];
+			if (!$this->install($step['name'], $step['module'], $step['target'], $repositories[$step['repository']], null, 'auto')) {
+				$out['failed'] = $step['name'];
+
+				return $out;
+			}
+			$out['installed'][] = $step['name'];
+		}
+		$out['ok'] = true;
+		if (null !== $activate) {
+			$class = self::descriptorClass(self::customRoot().'/'.$activate);
+			if (null === $class) {
+				$this->error = 'MMIDoliModsErrorNoDescriptor';
+				$out['ok'] = false;
+
+				return $out;
+			}
+			require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+			$r = activateModule($class, 1, 0, 'acceptredirect');
+			$errors = isset($r['errors']) ? array_filter((array) $r['errors']) : array();
+			if (!empty($errors)) {
+				$this->error = 'MMIDoliModsErrorActivate';
+				$this->log = array_merge($this->log, array_map('strval', $errors));
+				$out['ok'] = false;
+
+				return $out;
+			}
+			$out['activated'] = true;
+		}
+
+		return $out;
+	}
+
+	/** @return string|null the class of the descriptor of a module folder (modXxx) */
+	public static function descriptorClass($dir)
+	{
+		foreach ((array) glob(rtrim($dir, '/').'/core/modules/mod*.class.php') as $f) {
+			if (preg_match('/^mod[A-Za-z0-9_]+$/', basename($f, '.class.php'))) {
+				return basename($f, '.class.php');
+			}
+		}
+
+		return null;
+	}
+
 	// ------------------------------------------------------------------ zip
 
 	/**

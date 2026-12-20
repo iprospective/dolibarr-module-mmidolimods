@@ -57,6 +57,17 @@ features:
     data: {tables: [llx_mmidolimods_tracking], columns: [], extrafields: []}
     permissions: [admin]
     tests: [test/unit/installer_test.php]
+  - id: mmidolimods.search
+    title: {fr: "Rechercher un module et l'installer avec ses dépendances", en: "Search a module and install it with its dependencies"}
+    summary:
+      fr: "Recherche multicritère parmi les modules des dépôts ; installation en cascade (dépendances d'abord, plan montré avant), activation avec les dépendances."
+      en: "Multi-criteria search among the modules of the repositories; cascading installation (dependencies first, plan shown before), activation with the dependencies."
+    status: experimental
+    since: "0.1.0"
+    entrypoints:
+      - {type: page, path: search.php}
+    permissions: [admin]
+    tests: [test/unit/logic_test.php]
   - id: mmidolimods.reactivation
     title: {fr: "Modules à réactiver", en: "Modules to reactivate"}
     summary:
