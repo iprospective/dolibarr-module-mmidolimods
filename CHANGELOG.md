@@ -6,6 +6,7 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- Recherche : nombre de modules par page (10 à 200), gardé dans la configuration du module ; éditeur choisi dans une liste (ceux des dépôts) ; colonnes Éditeur et Domaines, chacun un lien qui filtre ; bouton « Relire les dépôts ».
 - Lien vers la page de configuration de chaque module activé (construit comme sur la page des modules de Dolibarr), dans la liste des modules installés et dans la recherche.
 - Versions de Dolibarr compatibles affichées (« Dolibarr 16 – 24 », celles de la version proposée, sinon du module ; celles que déclare le module installé) ; une version incompatible n'est jamais installée : ni bouton, ni plan possible si une dépendance l'est, et l'installateur la refuse.
 - Onglet « Rechercher un module » : recherche multicritère (mots-clés, domaine, éditeur, dépôt, compatibilité avec ce Dolibarr, versions stables seulement ; tri par pertinence, nom ou éditeur) et installation facilitée en cascade — le plan (dépendances à installer d'abord, modules du cœur requis, introuvables, conflits) est montré avant toute action ; la case « Activer ensuite » active le module avec ses dépendances.
@@ -25,6 +26,7 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Recherche : plus aucun résultat dès qu'un mot était saisi — le choix vide des listes (domaine, dépôt) valait « -1 » et filtrait tout.
 - Un module installé par archive sur un canal voit les nouvelles versions de ce canal : le commit installé est retenu et comparé à celui du canal.
 - Un module s'installe dans un dossier vide déjà présent (submodule non initialisé, par exemple), par archive comme par git.
 - Un module qui suit « stable » alors que son dépôt ne publie qu'un canal l'indique (« suivre le canal dev ») au lieu de « aucune version compatible ».

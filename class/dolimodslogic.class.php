@@ -173,7 +173,7 @@ class DoliModsLogic
 				if (!empty($criteria['domain']) && !in_array($criteria['domain'], array_column($m['domains'], 'code'), true)) {
 					continue;
 				}
-				if (!empty($criteria['editor']) && false === strpos(self::fold($m['editor']), self::fold($criteria['editor']))) {
+				if (!empty($criteria['editor']) && self::fold(trim($m['editor'])) !== self::fold(trim($criteria['editor'])) && false === strpos(self::fold($m['editor']), self::fold($criteria['editor']))) {
 					continue;
 				}
 				$target = self::defaultTarget($m, $dolibarr, $php);

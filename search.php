@@ -59,16 +59,27 @@ $action = GETPOST('action', 'aZ09');
 $module = strtolower(GETPOST('module', 'aZ09'));
 $repoId = (int) GETPOST('repository', 'int');
 $submitted = '' !== GETPOST('q', 'alphanohtml') || GETPOSTISSET('sort');
+// an empty choice of a Dolibarr select is « -1 »: no filter
+$none = function ($v) {
+	return in_array((string) $v, array('', '-1', '0'), true) ? '' : (string) $v;
+};
 $criteria = array(
 	'q' => trim(GETPOST('q', 'alphanohtml')),
-	'repository' => (int) GETPOST('repo', 'int'),
-	'domain' => GETPOST('domain', 'aZ09'),
-	'editor' => trim(GETPOST('editor', 'alphanohtml')),
+	'repository' => max(0, (int) GETPOST('repo', 'int')),
+	'domain' => $none(GETPOST('domain', 'aZ09')),
+	'editor' => $none(trim(GETPOST('editor', 'alphanohtml'))),
 	// shown compatible ones only, unless the visitor unticks it
 	'compatible' => $submitted ? (int) GETPOST('compatible', 'int') : 1,
 	'stable' => (int) GETPOST('stable', 'int'),
 	'sort' => in_array(GETPOST('sort', 'aZ09'), array('relevance', 'name', 'editor'), true) ? GETPOST('sort', 'aZ09') : 'relevance',
 );
+// modules per page: chosen on the page, kept in the setup of the module
+$perPageChoices = array(10, 25, 50, 100, 200);
+if (GETPOSTISSET('limit') && in_array((int) GETPOST('limit', 'int'), $perPageChoices, true) && (int) GETPOST('limit', 'int') !== getDolGlobalInt('MMIDOLIMODS_SEARCH_PER_PAGE', 25)) {
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+	dolibarr_set_const($db, 'MMIDOLIMODS_SEARCH_PER_PAGE', (string) (int) GETPOST('limit', 'int'), 'chaine', 0, '', $conf->entity);
+}
+$perPage = in_array(getDolGlobalInt('MMIDOLIMODS_SEARCH_PER_PAGE', 25), $perPageChoices, true) ? getDolGlobalInt('MMIDOLIMODS_SEARCH_PER_PAGE', 25) : 25;
 $inventory = new DoliModsInventory($db);
 $repositories = DoliModsRepository::fetchAll($db, true);
 list($indexes, $errors) = $inventory->indexes($repositories, 'refresh' === $action);
@@ -153,9 +164,15 @@ foreach ($indexes as $index) {
 		foreach ($m['domains'] as $d) {
 			$domains[$d['code']] = $d['label'];
 		}
+		if ('' !== trim($m['editor'])) {
+			$editors[trim($m['editor'])] = trim($m['editor']);
+		}
 	}
 }
 asort($domains);
+uksort($editors, function ($a, $b) {
+	return strcmp(DoliModsLogic::fold($a), DoliModsLogic::fold($b));
+});
 $repoChoices = array();
 foreach ($indexes as $id => $index) {
 	$repoChoices[$id] = $repositories[$id]->label;
@@ -163,19 +180,22 @@ foreach ($indexes as $id => $index) {
 print '<form method="GET" action="'.$_SERVER['PHP_SELF'].'" class="marginbottomonly">';
 print '<div class="inline-block marginrightonly"><input type="search" name="q" class="minwidth300" value="'.dol_escape_htmltag($criteria['q']).'" placeholder="'.dol_escape_htmltag($langs->trans('MMIDoliModsSearchPlaceholder')).'" autofocus></div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('domain', $domains, $criteria['domain'], $langs->trans('MMIDoliModsAnyDomain'), 0, 0, '', 0, 0, 0, '', 'minwidth150', 1).'</div>';
-print '<div class="inline-block marginrightonly"><input type="text" name="editor" class="width150" value="'.dol_escape_htmltag($criteria['editor']).'" placeholder="'.dol_escape_htmltag($langs->trans('MMIDoliModsEditor')).'"></div>';
+print '<div class="inline-block marginrightonly">'.$form->selectarray('editor', $editors, $criteria['editor'], $langs->trans('MMIDoliModsAnyEditor'), 0, 0, '', 0, 0, 0, '', 'minwidth150', 1).'</div>';
 if (count($repoChoices) > 1) {
 	print '<div class="inline-block marginrightonly">'.$form->selectarray('repo', $repoChoices, $criteria['repository'], $langs->trans('MMIDoliModsAnyRepository'), 0, 0, '', 0, 0, 0, '', 'minwidth150', 1).'</div>';
 }
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="compatible" value="1"'.($criteria['compatible'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyCompatible', DOL_VERSION).'</label></div>';
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="stable" value="1"'.($criteria['stable'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyStable').'</label></div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('sort', array('relevance' => $langs->trans('MMIDoliModsSortRelevance'), 'name' => $langs->trans('MMIDoliModsSortName'), 'editor' => $langs->trans('MMIDoliModsSortEditor')), $criteria['sort'], 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
+print '<div class="inline-block marginrightonly">'.$form->selectarray('limit', array_combine($perPageChoices, array_map(function ($n) use ($langs) {
+	return $langs->trans('MMIDoliModsPerPage', $n);
+}, $perPageChoices)), $perPage, 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
 print '<input type="submit" class="button small" value="'.$langs->trans('Search').'"> <a href="'.$_SERVER['PHP_SELF'].'">'.$langs->trans('RemoveFilter').'</a>';
+print ' · <a href="'.$_SERVER['PHP_SELF'].'?action=refresh&'.$query.'&token='.newToken().'">'.$langs->trans('MMIDoliModsRefresh').'</a>';
 print '</form>';
 
 // the results
 $found = DoliModsLogic::search($indexes, $criteria, DOL_VERSION, PHP_VERSION);
-$perPage = 25;
 $pages = max(1, (int) ceil(count($found) / $perPage));
 $page = min($pages, max(1, (int) GETPOST('p', 'int')));
 $pageLink = function ($p) use ($criteria) {
@@ -187,15 +207,19 @@ if ($pages > 1) {
 }
 print '<div>'.$pager.'</div>';
 print '<div class="div-table-responsive"><table class="noborder centpercent">';
-print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsDependencies').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
+print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('MMIDoliModsEditor').'</th><th>'.$langs->trans('MMIDoliModsDomains').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsDependencies').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
 foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 	$m = $r['module'];
 	$t = $r['target'];
-	print '<tr class="oddeven" id="mod-'.dol_escape_htmltag($m['name']).'"><td class="tdtop"><span class="bold">'.dol_escape_htmltag($m['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($m['name']).($m['numero'] ? ' · n° '.((int) $m['numero']) : '').($m['editor'] ? ' · '.dol_escape_htmltag($m['editor']) : '').'</span>';
-	foreach ($m['domains'] as $d) {
-		print '<br><span class="badge badge-info">'.dol_escape_htmltag($d['label']).'</span>';
-	}
+	print '<tr class="oddeven" id="mod-'.dol_escape_htmltag($m['name']).'"><td class="tdtop"><span class="bold">'.dol_escape_htmltag($m['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($m['name']).($m['numero'] ? ' · n° '.((int) $m['numero']) : '').'</span>';
 	print ('' !== $m['homepage'] ? '<br><a class="small" href="'.dol_escape_htmltag($m['homepage']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('MMIDoliModsDetails').'</a>' : '').'</td>';
+	print '<td class="tdtop small">'.('' !== $m['editor'] ? '<a href="'.$_SERVER['PHP_SELF'].'?'.http_build_query(array_filter(array('editor' => $m['editor'], 'compatible' => $criteria['compatible'], 'sort' => $criteria['sort']))).'">'.dol_escape_htmltag($m['editor']).'</a>' : '<span class="opacitymedium">—</span>').'</td>';
+	print '<td class="tdtop small">';
+	foreach ($m['domains'] as $d) {
+		print '<a class="badge badge-info marginrightonly" href="'.$_SERVER['PHP_SELF'].'?'.http_build_query(array_filter(array('domain' => $d['code'], 'compatible' => $criteria['compatible'], 'sort' => $criteria['sort']))).'">'.dol_escape_htmltag($d['label']).'</a>';
+	}
+	print empty($m['domains']) ? '<span class="opacitymedium">—</span>' : '';
+	print '</td>';
 	print '<td class="small tdtop">'.dol_escape_htmltag(dol_trunc($m['description'], 260));
 	if (!empty($m['features'])) {
 		print '<div class="paddingtop">';
@@ -228,7 +252,7 @@ foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 	print '</tr>';
 }
 if (empty($found)) {
-	print '<tr class="oddeven"><td colspan="5"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNothingFound').'</span></td></tr>';
+	print '<tr class="oddeven"><td colspan="7"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNothingFound').'</span></td></tr>';
 }
 print '</table></div>';
 print '<div>'.$pager.'</div>';

@@ -151,3 +151,6 @@ MMIDoliModsErrorIncompatible = cette version ne déclare pas cette version de Do
 MMIDoliModsPlanIncompatible = Incompatibles avec Dolibarr %s : %s — l'installation n'est pas possible.
 MMIDoliModsIncompatible = incompatible
 MMIDoliModsCompat = Dolibarr %s
+MMIDoliModsAnyEditor = tous les éditeurs
+MMIDoliModsPerPage = %s par page
+MMIDoliModsDomains = Domaines
