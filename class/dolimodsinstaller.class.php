@@ -148,13 +148,15 @@ class DoliModsInstaller
 	private function recordInstall($name, array $target, $track, $repoId)
 	{
 		global $conf;
+		// what was installed: the commit when the version names one (a channel moves without changing its number)
+		$installedRef = null !== $target['commit'] ? $target['commit'] : $target['ref'];
 		$set = "installed_version = ".(null === $target['version'] ? 'NULL' : "'".$this->db->escape($target['version'])."'")
-			.", installed_ref = ".(null === $target['ref'] ? 'NULL' : "'".$this->db->escape($target['ref'])."'")
+			.", installed_ref = ".(null === $installedRef ? 'NULL' : "'".$this->db->escape($installedRef)."'")
 			.", installed_at = '".$this->db->idate(dol_now())."'";
 		$res = $this->db->query('UPDATE '.MAIN_DB_PREFIX.'mmidolimods_tracking SET '.$set.' WHERE entity = '.((int) $conf->entity)." AND module = '".$this->db->escape($name)."'");
 		if (!$res || $this->db->affected_rows($res) < 1) {
 			$this->db->query('INSERT INTO '.MAIN_DB_PREFIX.'mmidolimods_tracking (entity, module, fk_repository, track, method, installed_version, installed_ref, installed_at) VALUES ('.((int) $conf->entity).", '".$this->db->escape($name)."', ".((int) $repoId).", '".$this->db->escape($track)."', 'auto', "
-				.(null === $target['version'] ? 'NULL' : "'".$this->db->escape($target['version'])."'").', '.(null === $target['ref'] ? 'NULL' : "'".$this->db->escape($target['ref'])."'").", '".$this->db->idate(dol_now())."')");
+				.(null === $target['version'] ? 'NULL' : "'".$this->db->escape($target['version'])."'").', '.(null === $installedRef ? 'NULL' : "'".$this->db->escape($installedRef)."'").", '".$this->db->idate(dol_now())."')");
 		}
 	}
 

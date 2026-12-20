@@ -174,6 +174,19 @@ print '<div class="inline-block">'.$langs->trans('MMIDoliModsSummary', count($ov
 print '<div class="inline-block floatright"><a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=refresh&token='.newToken().'">'.$langs->trans('MMIDoliModsRefresh').'</a>'
 	.'<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=checkurls&token='.newToken().'" title="'.dol_escape_htmltag($langs->trans('MMIDoliModsCheckUrlsHelp')).'">'.$langs->trans('MMIDoliModsCheckUrls').'</a></div><br><br>';
 
+// « 1.2.0 », or « 1.0 (5dadcf4) » when a channel moves without changing its number
+$newVersion = function ($m) {
+	$t = $m['target'];
+	if (null === $t) {
+		return '';
+	}
+	$v = null !== $t['version'] ? (string) $t['version'] : (string) $t['ref'];
+	if (null !== $t['commit'] && (null === $t['version'] || 0 === DoliModsLogic::compareVersions($v, (string) $m['version']))) {
+		$v .= ' ('.substr($t['commit'], 0, 7).')';
+	}
+
+	return $v;
+};
 $trackLabel = function ($t) use ($langs) {
 	if ('' === $t || 'stable' === $t) {
 		return $langs->trans('MMIDoliModsTrackStable');
@@ -237,7 +250,9 @@ foreach ($overview['installed'] as $name => $m) {
 	}
 	$fromUrl = isset($lastVersions[$name]) && null !== $lastVersions[$name] && '' !== $m['version'] && DoliModsLogic::compareVersions($lastVersions[$name], $m['version']) > 0;
 	if ($m['update'] || $fromUrl) {
-		$badges[] = '<span class="badge badge-status1">'.$langs->trans('MMIDoliModsUpdateAvailable').'</span>';
+		// the version it would move to: its number, and its commit when the number does not change (a channel)
+		$to = $fromUrl && !$m['update'] ? (string) $lastVersions[$name] : $newVersion($m);
+		$badges[] = '<span class="badge badge-status1" title="'.dol_escape_htmltag($langs->trans('MMIDoliModsUpdateAvailable')).'">'.dol_escape_htmltag($m['version'].' → '.$to).'</span>';
 	}
 	if ($m['needs_reactivation']) {
 		$badges[] = '<span class="badge badge-status8" title="'.dol_escape_htmltag($langs->trans('MMIDoliModsNeedsReactivationHelp', (string) $m['last_activation'], $m['version'])).'">'.$langs->trans('MMIDoliModsNeedsReactivation').'</span>';
@@ -249,7 +264,7 @@ foreach ($overview['installed'] as $name => $m) {
 	$buttons = '';
 	if ($m['update'] && null !== $m['target'] && ($m['writable'] || null !== $m['git'])) {
 		$v = null !== $m['target']['version'] ? $m['target']['version'] : $m['target']['ref'];
-		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($name).'&version='.urlencode((string) $v).'&token='.newToken().'">'.$langs->trans('MMIDoliModsUpdate').'</a>';
+		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($name).'&version='.urlencode($newVersion($m)).'&token='.newToken().'">'.$langs->trans('MMIDoliModsUpdateTo', dol_escape_htmltag($newVersion($m))).'</a>';
 	}
 	if ($m['needs_reactivation']) {
 		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=reactivate&module='.urlencode($name).'&token='.newToken().'">'.$langs->trans('MMIDoliModsReactivate').'</a>';

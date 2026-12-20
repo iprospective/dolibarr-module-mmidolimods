@@ -129,10 +129,10 @@ class DoliModsInventory
 	{
 		global $conf;
 		$out = array();
-		$res = $this->db->query('SELECT module, fk_repository, track, method FROM '.MAIN_DB_PREFIX.'mmidolimods_tracking WHERE entity = '.((int) $conf->entity));
+		$res = $this->db->query('SELECT module, fk_repository, track, method, installed_ref FROM '.MAIN_DB_PREFIX.'mmidolimods_tracking WHERE entity = '.((int) $conf->entity));
 		if ($res) {
 			while ($o = $this->db->fetch_object($res)) {
-				$out[$o->module] = array('fk_repository' => null === $o->fk_repository ? null : (int) $o->fk_repository, 'track' => (string) $o->track, 'method' => (string) $o->method);
+				$out[$o->module] = array('fk_repository' => null === $o->fk_repository ? null : (int) $o->fk_repository, 'track' => (string) $o->track, 'method' => (string) $o->method, 'installed_ref' => null === $o->installed_ref ? null : (string) $o->installed_ref);
 			}
 		}
 
@@ -187,7 +187,7 @@ class DoliModsInventory
 		$installed = $this->installed();
 		$known = array();
 		foreach ($installed as $name => &$m) {
-			$t = isset($tracking[$name]) ? $tracking[$name] : array('fk_repository' => null, 'track' => '', 'method' => 'auto');
+			$t = isset($tracking[$name]) ? $tracking[$name] : array('fk_repository' => null, 'track' => '', 'method' => 'auto', 'installed_ref' => null);
 			$pool = null !== $t['fk_repository'] && isset($indexes[$t['fk_repository']]) ? array($t['fk_repository'] => $indexes[$t['fk_repository']]) : $indexes;
 			$match = DoliModsLogic::match(array('name' => $name, 'numero' => $m['numero'], 'class' => $m['class'], 'remote' => isset($m['git']['remote']) ? $m['git']['remote'] : null), $pool);
 			$m['tracking'] = $t;
@@ -205,6 +205,12 @@ class DoliModsInventory
 					// a channel moves without changing its version: compare the commit when under git
 					if (!$m['update'] && null !== $target['commit'] && isset($m['git']['commit']) && 0 !== strpos($m['git']['commit'], $target['commit'])) {
 						$m['update'] = 'channel' === $target['kind'];
+					}
+					// installed from an archive: the commit it was built from is the one recorded at installation
+					if (!$m['update'] && null === $m['git'] && null !== $target['commit'] && 'channel' === $target['kind']
+						&& null !== $t['installed_ref'] && preg_match('/^[a-f0-9]{7,40}$/', $t['installed_ref'])
+						&& 0 !== strpos($target['commit'], $t['installed_ref']) && 0 !== strpos($t['installed_ref'], $target['commit'])) {
+						$m['update'] = true;
 					}
 				}
 			}

@@ -113,3 +113,4 @@ MMIDoliModsErrorGitOriginUnreachable = le remote « origin » du module n'est pa
 MMIDoliModsNoStableTryChannel = aucune version stable publiée : suivre le canal %s
 MMIDoliModsForceUpdate = Forcer malgré les modifications locales (elles sont mises de côté dans un « git stash », récupérables par git stash pop)
 MMIDoliModsErrorStash = mise de côté des modifications locales impossible (git stash)
+MMIDoliModsUpdateTo = Mettre à jour vers %s

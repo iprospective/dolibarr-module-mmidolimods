@@ -3,6 +3,7 @@
 ## [Non publié]
 
 ### Ajouté
+- Une mise à jour disponible montre la version visée (« 1.0 → 1.2.0 », ou « 1.0 → 1.0 (5dadcf4) » quand un canal avance sans changer de numéro), et le bouton la nomme (« Mettre à jour vers … »).
 - Mise à jour forcée d'un module suivi en git malgré des modifications locales : case « Forcer » de la confirmation ; les modifications sont mises de côté dans un `git stash` nommé et daté, jamais perdues.
 - `build-index.php --alias=ALIAS=URL` traduit les remotes écrits avec un alias ssh (`gitlab-mmi:chemin`) en URL https.
 - `build-index.php --git-remote=NOM` : un dépôt décrit d'après un remote public (GitHub…) tel qu'il est — URL https, branche par défaut en canal « dev », étiquettes en versions.
@@ -15,6 +16,7 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Un module installé par archive sur un canal voit les nouvelles versions de ce canal : le commit installé est retenu et comparé à celui du canal.
 - Un module s'installe dans un dossier vide déjà présent (submodule non initialisé, par exemple).
 - Un module qui suit « stable » alors que son dépôt ne publie qu'un canal l'indique (« suivre le canal dev ») au lieu de « aucune version compatible ».
 - Mise à jour par git d'un module dont le remote « origin » n'est utilisable que par son développeur (alias ssh, clé personnelle) : la source est l'URL git que donne le dépôt de modules ; un remote injoignable par le serveur web est expliqué. `build-index.php --git-local` publie le dossier du module pour les instances de la même machine.
