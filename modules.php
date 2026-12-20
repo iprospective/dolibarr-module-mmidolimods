@@ -212,7 +212,9 @@ foreach ($overview['installed'] as $name => $m) {
 		print '</form></td>';
 		$t = $m['target'];
 		if (null === $t) {
-			print '<td><span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span></td>';
+			$channels = array_keys($m['match']['module']['channels']);
+			$hint = ('stable' === $current && empty($m['match']['module']['releases']) && !empty($channels)) ? $langs->trans('MMIDoliModsNoStableTryChannel', implode(', ', $channels)) : $langs->trans('MMIDoliModsNoCompatibleVersion');
+			print '<td><span class="opacitymedium">'.dol_escape_htmltag($hint).'</span></td>';
 		} else {
 			$label = null !== $t['version'] ? $t['version'] : $t['ref'];
 			print '<td>'.dol_escape_htmltag((string) $label).($t['commit'] ? ' <span class="opacitymedium small">'.dol_escape_htmltag(substr($t['commit'], 0, 8)).'</span>' : '').(!$t['compatible'] ? ' '.img_warning($langs->trans('MMIDoliModsNotCompatible')) : '').'</td>';

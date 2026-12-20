@@ -20,8 +20,13 @@ php scripts/build-index.php --out=/var/www/repo --base-url=https://repo.example.
     [--tags=5] [--git-url] ~/modules/monmodule1 ~/modules/monmodule2
 ```
 
-`--git-url` ajoute l'URL `https` du remote `origin` (installation par git) ; une URL ssh n'est pas
-publiée. Un module sans étiquette n'est proposé que sur son canal `dev`.
+- `--git-remote=github` décrit ce remote tel qu'il est (récupéré d'abord) : son URL https (une URL
+  `git@hôte:chemin` est convertie), sa branche par défaut comme canal `dev`, ses étiquettes comme
+  versions. C'est ce que trouvera une instance qui s'y servira — pour des dépôts publics.
+- `--git-url` ajoute l'URL `https` du remote `origin` ; une URL ssh n'est pas publiée.
+- `--git-local` publie le dossier du module, pour des instances de la même machine.
+
+Un module sans étiquette n'est proposé que sur son canal `dev`.
 
 ## Accès
 

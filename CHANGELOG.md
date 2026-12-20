@@ -3,6 +3,7 @@
 ## [Non publié]
 
 ### Ajouté
+- `build-index.php --git-remote=NOM` : un dépôt décrit d'après un remote public (GitHub…) tel qu'il est — URL https, branche par défaut en canal « dev », étiquettes en versions.
 - Outil de construction d'un dépôt perso (`scripts/build-index.php`) : index et zips depuis des dossiers de modules git, une version par étiquette et un canal « dev ».
 - Dépôts de modules : URL d'un index au format DoliMods, clé chiffrée envoyée au seul hôte de l'index, lecture et cache.
 - Inventaire des modules installés hors du cœur : version, git (dépôt, submodule, worktree : branche, étiquette, remote) ou simples fichiers, rapprochement avec les dépôts par numéro, dépôt git ou nom.
@@ -12,6 +13,7 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Un module qui suit « stable » alors que son dépôt ne publie qu'un canal l'indique (« suivre le canal dev ») au lieu de « aucune version compatible ».
 - Mise à jour par git d'un module dont le remote « origin » n'est utilisable que par son développeur (alias ssh, clé personnelle) : la source est l'URL git que donne le dépôt de modules ; un remote injoignable par le serveur web est expliqué. `build-index.php --git-local` publie le dossier du module pour les instances de la même machine.
 - Un submodule qui garde son propre dossier `.git` (non absorbé) est reconnu comme submodule : le dépôt parent le déclare dans son `.gitmodules`.
 - Un module installé suit le dépôt d'où il vient et sa ligne de versions par défaut (le canal « dev » quand le dépôt n'a pas de version stable), au lieu de « stable ».

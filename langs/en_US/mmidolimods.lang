@@ -110,3 +110,4 @@ MMIDoliModsErrorNoBackup = backup not found
 MMIDoliModsErrorGitStatus = git cannot read the repository of the module (rights of the web server?)
 MMIDoliModsErrorGitSourceUnreachable = the git repository of the module given by its repository of modules cannot be reached by the web server (address, access or key)
 MMIDoliModsErrorGitOriginUnreachable = the remote « origin » of the module cannot be reached by the user of the web server (ssh alias, personal key…): give the module a git URL (https) in its repository of modules, or update it by hand
+MMIDoliModsNoStableTryChannel = no stable version published: follow the channel %s
