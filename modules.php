@@ -199,8 +199,11 @@ print '<div class="div-table-responsive"><table class="noborder centpercent">';
 print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('Version').'</th><th>'.$langs->trans('MMIDoliModsInstalledAs').'</th><th>'.$langs->trans('MMIDoliModsRepository').'</th><th>'.$langs->trans('MMIDoliModsFollows').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th class="center">'.$langs->trans('Status').'</th><th></th></tr>';
 foreach ($overview['installed'] as $name => $m) {
 	print '<tr class="oddeven" id="mod-'.dol_escape_htmltag($name).'">';
-	print '<td><span class="bold">'.dol_escape_htmltag($m['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($name).' · n° '.((int) $m['numero']).'</span></td>';
-	print '<td>'.dol_escape_htmltag($m['version']).($m['last_activation'] && $m['needs_reactivation'] ? '<br><span class="opacitymedium small">'.$langs->trans('MMIDoliModsActivatedAs', dol_escape_htmltag($m['last_activation'])).'</span>' : '').'</td>';
+	print '<td><span class="bold">'.dol_escape_htmltag($m['label']).'</span>'
+		.($m['enabled'] && null !== $m['setup_url'] ? ' <a href="'.dol_escape_htmltag($m['setup_url']).'" title="'.$langs->trans('Setup').'">'.img_picto($langs->trans('Setup'), 'setup').'</a>' : '')
+		.'<br><span class="opacitymedium small">'.dol_escape_htmltag($name).' · n° '.((int) $m['numero']).'</span></td>';
+	print '<td>'.dol_escape_htmltag($m['version']).($m['last_activation'] && $m['needs_reactivation'] ? '<br><span class="opacitymedium small">'.$langs->trans('MMIDoliModsActivatedAs', dol_escape_htmltag($m['last_activation'])).'</span>' : '')
+		.(null !== $m['need_dolibarr'] ? '<br><span class="opacitymedium small">'.$langs->trans('MMIDoliModsCompat', '≥ '.$m['need_dolibarr']).'</span>' : '').'</td>';
 	// how it is installed
 	$g = $m['git'];
 	if (null !== $g) {
@@ -236,7 +239,9 @@ foreach ($overview['installed'] as $name => $m) {
 			print '<td><span class="opacitymedium">'.dol_escape_htmltag($hint).'</span></td>';
 		} else {
 			$label = null !== $t['version'] ? $t['version'] : $t['ref'];
-			print '<td>'.dol_escape_htmltag((string) $label).($t['commit'] ? ' <span class="opacitymedium small">'.dol_escape_htmltag(substr($t['commit'], 0, 8)).'</span>' : '').(!$t['compatible'] ? ' '.img_warning($langs->trans('MMIDoliModsNotCompatible')) : '').'</td>';
+			$compat = DoliModsLogic::compatLabel($t, $m['match']['module']);
+			print '<td>'.dol_escape_htmltag((string) $label).($t['commit'] ? ' <span class="opacitymedium small">'.dol_escape_htmltag(substr($t['commit'], 0, 8)).'</span>' : '')
+				.('' !== $compat ? '<br><span class="small '.(!$t['compatible'] ? 'error' : 'opacitymedium').'">'.$langs->trans('MMIDoliModsCompat', $compat).'</span>' : '').'</td>';
 		}
 	} else {
 		$remote = isset($lastVersions[$name]) ? $lastVersions[$name] : null;
@@ -262,7 +267,9 @@ foreach ($overview['installed'] as $name => $m) {
 	}
 	print '<td class="center">'.implode(' ', $badges).'</td>';
 	$buttons = '';
-	if ($m['update'] && null !== $m['target'] && ($m['writable'] || null !== $m['git'])) {
+	if ($m['update'] && null !== $m['target'] && !$m['target']['compatible']) {
+		$buttons .= '<span class="badge badge-status8" title="'.dol_escape_htmltag($langs->trans('MMIDoliModsNotCompatible')).'">'.$langs->trans('MMIDoliModsIncompatible').'</span>';
+	} elseif ($m['update'] && null !== $m['target'] && ($m['writable'] || null !== $m['git'])) {
 		$v = null !== $m['target']['version'] ? $m['target']['version'] : $m['target']['ref'];
 		$buttons .= '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($name).'&version='.urlencode($newVersion($m)).'&token='.newToken().'">'.$langs->trans('MMIDoliModsUpdateTo', dol_escape_htmltag($newVersion($m))).'</a>';
 	}

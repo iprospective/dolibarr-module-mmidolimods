@@ -6,6 +6,8 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- Lien vers la page de configuration de chaque module activé (construit comme sur la page des modules de Dolibarr), dans la liste des modules installés et dans la recherche.
+- Versions de Dolibarr compatibles affichées (« Dolibarr 16 – 24 », celles de la version proposée, sinon du module ; celles que déclare le module installé) ; une version incompatible n'est jamais installée : ni bouton, ni plan possible si une dépendance l'est, et l'installateur la refuse.
 - Onglet « Rechercher un module » : recherche multicritère (mots-clés, domaine, éditeur, dépôt, compatibilité avec ce Dolibarr, versions stables seulement ; tri par pertinence, nom ou éditeur) et installation facilitée en cascade — le plan (dépendances à installer d'abord, modules du cœur requis, introuvables, conflits) est montré avant toute action ; la case « Activer ensuite » active le module avec ses dépendances.
 - Format d'index : champs `depends` et `conflicts` (noms, ou `{name, core}`), `domains`, `category`.
 - Recherche par mots-clés parmi les modules proposés par les dépôts (nom, libellé, description, éditeur, fonctionnalités ; tous les mots, sans accents ni casse) et pagination par 50 ; chaque module montre ses premières fonctionnalités et un lien vers sa fiche.

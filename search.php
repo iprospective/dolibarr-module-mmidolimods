@@ -72,7 +72,8 @@ $criteria = array(
 $inventory = new DoliModsInventory($db);
 $repositories = DoliModsRepository::fetchAll($db, true);
 list($indexes, $errors) = $inventory->indexes($repositories, 'refresh' === $action);
-$installed = array_fill_keys(array_keys($inventory->installed()), true);
+$installedInfo = $inventory->installed();
+$installed = array_fill_keys(array_keys($installedInfo), true);
 $core = DoliModsInventory::coreModules();
 $isCore = function ($n) use ($core) {
 	return isset($core[$n]);
@@ -85,8 +86,8 @@ $query = http_build_query(array_filter($criteria + array('p' => GETPOST('p', 'in
 if ('confirm_install' === $action && GETPOST('confirm', 'alpha') === 'yes') {
 	$plan = DoliModsLogic::plan($module, $repoId, $indexes, $installed, $isCore, DOL_VERSION, PHP_VERSION);
 	$installer = new DoliModsInstaller($db);
-	if (empty($plan['install']) || !empty($plan['missing'])) {
-		setEventMessages($langs->trans('MMIDoliModsPlanImpossible', $module), array_map('dol_escape_htmltag', $plan['missing']), 'errors');
+	if (empty($plan['install']) || !empty($plan['missing']) || !empty($plan['incompatible'])) {
+		setEventMessages($langs->trans('MMIDoliModsPlanImpossible', $module), array_map('dol_escape_htmltag', array_merge($plan['missing'], $plan['incompatible'])), 'errors');
 	} else {
 		$activate = in_array(GETPOST('activate', 'alpha'), array('on', '1', 'true'), true) ? $module : null;
 		$r = $installer->installPlan($plan, $repositories, $activate);
@@ -114,7 +115,8 @@ if ('install' === $action) {
 	$text = '<b>'.$langs->trans('MMIDoliModsPlanWillInstall').'</b><ul>';
 	foreach ($plan['install'] as $step) {
 		$t = $step['target'];
-		$text .= '<li>'.dol_escape_htmltag($step['module']['label']).' <span class="opacitymedium">('.dol_escape_htmltag($step['name']).', '.dol_escape_htmltag((string) (null !== $t['version'] && '' !== $t['version'] ? $t['version'] : $t['ref'])).', '.dol_escape_htmltag($repositories[$step['repository']]->label).')</span>'.($step['name'] !== $module ? ' — '.$langs->trans('MMIDoliModsPlanDependency') : '').'</li>';
+		$compat = DoliModsLogic::compatLabel($t, $step['module']);
+		$text .= '<li>'.dol_escape_htmltag($step['module']['label']).' <span class="opacitymedium">('.dol_escape_htmltag($step['name']).', '.dol_escape_htmltag((string) (null !== $t['version'] && '' !== $t['version'] ? $t['version'] : $t['ref'])).('' !== $compat ? ', '.$langs->trans('MMIDoliModsCompat', $compat) : '').', '.dol_escape_htmltag($repositories[$step['repository']]->label).')</span>'.($step['name'] !== $module ? ' — '.$langs->trans('MMIDoliModsPlanDependency') : '').'</li>';
 	}
 	$text .= '</ul>';
 	if (!empty($plan['core'])) {
@@ -123,11 +125,14 @@ if ('install' === $action) {
 	if (!empty($plan['missing'])) {
 		$text .= '<span class="error">'.$langs->trans('MMIDoliModsPlanMissing', dol_escape_htmltag(implode(', ', $plan['missing']))).'</span><br>';
 	}
+	if (!empty($plan['incompatible'])) {
+		$text .= '<span class="error">'.$langs->trans('MMIDoliModsPlanIncompatible', DOL_VERSION, implode(', ', $plan['incompatible'])).'</span><br>';
+	}
 	if (!empty($plan['conflicts'])) {
 		$text .= '<span class="warning">'.$langs->trans('MMIDoliModsPlanConflicts', dol_escape_htmltag(implode(', ', $plan['conflicts']))).'</span><br>';
 	}
 	$questions = array(array('type' => 'checkbox', 'name' => 'activate', 'label' => $langs->trans('MMIDoliModsPlanActivate'), 'value' => 0));
-	if (empty($plan['missing']) && !empty($plan['install'])) {
+	if (empty($plan['missing']) && empty($plan['incompatible']) && !empty($plan['install'])) {
 		print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&repository='.$repoId.'&'.$query, $langs->trans('MMIDoliModsInstall').' '.dol_escape_htmltag($module), $text, 'confirm_install', $questions, 0, 1, 'auto', 'auto');
 	} else {
 		print info_admin($text, 0, 0, 'error');
@@ -208,9 +213,15 @@ foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 		$deps[] = '<span class="badge '.($d['core'] || $isCore($d['name']) ? 'badge-secondary' : ($there ? 'badge-status4' : 'badge-status1')).'" title="'.dol_escape_htmltag($langs->trans($d['core'] || $isCore($d['name']) ? 'MMIDoliModsDepCore' : ($there ? 'MMIDoliModsDepThere' : 'MMIDoliModsDepToInstall'))).'">'.dol_escape_htmltag($d['name']).'</span>';
 	}
 	print '<td class="tdtop small">'.(empty($deps) ? '<span class="opacitymedium">—</span>' : implode(' ', $deps)).'</td>';
-	print '<td class="tdtop">'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] && '' !== $t['version'] ? $t['version'] : $t['ref'])).('channel' === $t['kind'] ? ' <span class="opacitymedium small">(dev)</span>' : '').(!$t['compatible'] ? ' '.img_warning($langs->trans('MMIDoliModsNotCompatible')) : '') : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>').'</td>';
+	$compat = DoliModsLogic::compatLabel($t, $m);
+	print '<td class="tdtop">'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] && '' !== $t['version'] ? $t['version'] : $t['ref'])).('channel' === $t['kind'] ? ' <span class="opacitymedium small">(dev)</span>' : '') : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>')
+		.('' !== $compat ? '<br><span class="small '.(null !== $t && !$t['compatible'] ? 'error' : 'opacitymedium').'">'.$langs->trans('MMIDoliModsCompat', $compat).'</span>' : '').'</td>';
 	if (isset($installed[$m['name']])) {
-		print '<td class="right tdtop"><a href="'.dol_buildpath('/mmidolimods/modules.php', 1).'#mod-'.urlencode($m['name']).'">'.$langs->trans('MMIDoliModsAlreadyInstalled').'</a></td>';
+		$inst = $installedInfo[$m['name']];
+		print '<td class="right tdtop"><a href="'.dol_buildpath('/mmidolimods/modules.php', 1).'#mod-'.urlencode($m['name']).'">'.$langs->trans('MMIDoliModsAlreadyInstalled').'</a>'
+			.($inst['enabled'] && null !== $inst['setup_url'] ? ' <a href="'.dol_escape_htmltag($inst['setup_url']).'" title="'.$langs->trans('Setup').'">'.img_picto($langs->trans('Setup'), 'setup').'</a>' : '').'</td>';
+	} elseif (null !== $t && !$t['compatible']) {
+		print '<td class="right tdtop"><span class="badge badge-status8" title="'.dol_escape_htmltag($langs->trans('MMIDoliModsNotCompatible')).'">'.$langs->trans('MMIDoliModsIncompatible').'</span></td>';
 	} else {
 		print '<td class="right tdtop nowraponall">'.(null !== $t ? '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($m['name']).'&repository='.((int) $r['repository']).'&'.$query.'&token='.newToken().'">'.$langs->trans('MMIDoliModsInstall').'</a>' : '').'</td>';
 	}

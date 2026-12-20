@@ -116,6 +116,11 @@ class DoliModsInstaller
 
 			return false;
 		}
+		if (isset($target['compatible']) && !$target['compatible']) {
+			$this->error = 'MMIDoliModsErrorIncompatible'; // this version does not declare this Dolibarr or this PHP
+
+			return false;
+		}
 		$git = null !== $installed && null !== $installed['git'];
 		if ('auto' === $method) {
 			// a module under git stays under git; otherwise the archive, or git when the version has no archive

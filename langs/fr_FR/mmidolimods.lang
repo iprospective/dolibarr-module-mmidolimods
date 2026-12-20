@@ -147,3 +147,7 @@ MMIDoliModsPlanPartly = Déjà installé(s) avant l'échec : %s.
 MMIDoliModsErrorNoRepository = dépôt introuvable
 MMIDoliModsErrorActivate = activation impossible
 MMIDoliModsSeeSearch = %s module(s) proposé(s) par les dépôts et non installé(s) : voir l'onglet <a href="%s">Rechercher un module</a>.
+MMIDoliModsErrorIncompatible = cette version ne déclare pas cette version de Dolibarr (ou de PHP) comme compatible : elle n'est pas installée
+MMIDoliModsPlanIncompatible = Incompatibles avec Dolibarr %s : %s — l'installation n'est pas possible.
+MMIDoliModsIncompatible = incompatible
+MMIDoliModsCompat = Dolibarr %s

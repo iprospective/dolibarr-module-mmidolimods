@@ -122,6 +122,17 @@ $plan = DoliModsLogic::plan('btp', 1, $all, array('oldbtp' => true, 'subtotal' =
 check('plan: dependencies first, in order (abricot, metre, btp)', array('abricot', 'metre', 'btp') === array_column($plan['install'], 'name'));
 check('plan: installed ones skipped, core to activate, missing and conflicts said', array('facture') === $plan['core'] && array('ghost') === $plan['missing'] && array('btp ↔ oldbtp') === $plan['conflicts'] && !$plan['ok']);
 
+// compatibility shown and enforced
+$cx = DoliModsLogic::parseIndex(json_encode(array('modules' => array(
+	array('name' => 'oldmod', 'dolibarr' => array('min' => '10.0', 'max' => '14'), 'releases' => array(array('version' => '1.0', 'ref' => 'v1.0'))),
+	array('name' => 'newmod', 'depends' => array('oldmod'), 'dolibarr' => array('min' => '19.0'), 'releases' => array(array('version' => '2.0', 'ref' => 'v2.0', 'dolibarr' => array('min' => '20.0', 'max' => '24.99')))),
+))));
+check('compat label of a module', '10 – 14' === DoliModsLogic::compatLabel(null, $cx['modules']['oldmod']));
+check('compat label of a version wins', '20 – 24' === DoliModsLogic::compatLabel($cx['modules']['newmod']['releases'][0], $cx['modules']['newmod']));
+check('compat label open', '≥ 19' === DoliModsLogic::compatLabel(null, $cx['modules']['newmod']));
+$plan = DoliModsLogic::plan('newmod', 1, array(1 => $cx), array(), function () { return false; }, '24.0.4', '8.3');
+check('a dependency incompatible with this Dolibarr blocks the plan', !$plan['ok'] && 1 === count($plan['incompatible']) && 0 === strpos($plan['incompatible'][0], 'oldmod'));
+
 // reactivation
 check('last activation version read', '1.2' === DoliModsLogic::lastActivationVersion('{"authorid":1,"ip":"","lastactivationversion":"1.2"}'));
 check('no note', null === DoliModsLogic::lastActivationVersion(null));

@@ -78,6 +78,18 @@ class DoliModsInventory
 				$enabled = isModEnabled($name);
 				$last = isset($notes[$constName]) ? DoliModsLogic::lastActivationVersion($notes[$constName]) : null;
 				$label = $mod->getName();
+				// its setup page, built the way the page of the modules of Dolibarr does
+				$setup = null;
+				$pages = is_array($mod->config_page_url) ? array_values($mod->config_page_url) : (empty($mod->config_page_url) ? array() : array((string) $mod->config_page_url));
+				if (!empty($pages) && is_string($pages[0]) && '' !== $pages[0]) {
+					if (preg_match('/^([^@]+)@([^@]+)$/', $pages[0], $rg)) {
+						$setup = dol_buildpath('/'.$rg[2].'/admin/'.$rg[1], 1);
+					} else {
+						// a page of the core: relative to its admin/ folder, as on the page of the modules
+						$setup = preg_match('#^(/|https?://)#', $pages[0]) ? $pages[0] : DOL_URL_ROOT.'/admin/'.$pages[0];
+					}
+				}
+				$need = is_array($mod->need_dolibarr_version) && !empty($mod->need_dolibarr_version) ? implode('.', array_slice($mod->need_dolibarr_version, 0, 2)) : null;
 				$out[$name] = array(
 					'name' => $name,
 					'class' => $class,
@@ -85,6 +97,8 @@ class DoliModsInventory
 					'label' => is_string($label) && '' !== $label ? $label : $name,
 					'version' => $version,
 					'url_last_version' => !empty($mod->url_last_version) ? (string) $mod->url_last_version : null,
+					'setup_url' => $setup,
+					'need_dolibarr' => $need,
 					'enabled' => $enabled,
 					'const_name' => $constName,
 					'last_activation' => $last,

@@ -221,11 +221,11 @@ class DoliModsLogic
 	 * @param callable $isCore    function (string $name): bool — a module of the core of this Dolibarr
 	 * @param string   $dolibarr  DOL_VERSION
 	 * @param string   $php       PHP_VERSION
-	 * @return array{install: list<array{name: string, repository: int, module: array, target: array}>, core: list<string>, missing: list<string>, conflicts: list<string>, ok: bool}
+	 * @return array{install: list<array{name: string, repository: int, module: array, target: array}>, core: list<string>, missing: list<string>, conflicts: list<string>, incompatible: list<string>, ok: bool}
 	 */
 	public static function plan($name, $repoId, array $indexes, array $installed, $isCore, $dolibarr, $php)
 	{
-		$plan = array('install' => array(), 'core' => array(), 'missing' => array(), 'conflicts' => array());
+		$plan = array('install' => array(), 'core' => array(), 'missing' => array(), 'conflicts' => array(), 'incompatible' => array());
 		$visiting = array();
 		$done = array();
 		$find = function ($n, $preferred) use ($indexes) {
@@ -273,6 +273,9 @@ class DoliModsLogic
 			$target = self::defaultTarget($m, $dolibarr, $php);
 			if (null === $target) {
 				$plan['missing'][] = $n;
+			} elseif (!$target['compatible']) {
+				// a version that does not declare this Dolibarr (or PHP) is never installed
+				$plan['incompatible'][] = $n.' ('.self::compatLabel($target, $m).')';
 			} else {
 				$plan['install'][] = array('name' => $n, 'repository' => (int) $id, 'module' => $m, 'target' => $target);
 			}
@@ -280,7 +283,7 @@ class DoliModsLogic
 			unset($visiting[$n]);
 		};
 		$visit(strtolower($name), $repoId, 0);
-		$plan['ok'] = empty($plan['missing']) && empty($plan['conflicts']);
+		$plan['ok'] = empty($plan['missing']) && empty($plan['conflicts']) && empty($plan['incompatible']);
 
 		return $plan;
 	}
@@ -404,8 +407,36 @@ class DoliModsLogic
 			$names = array_keys($module['channels']);
 			$t = self::target($module, 'channel:'.(isset($module['channels']['dev']) ? 'dev' : $names[0]), $dolibarr, $php);
 		}
+		// no compatible release: the highest one, marked incompatible — to say so, never to install it
+		if (null === $t && !empty($module['releases']) && 'stable' === $module['default_channel']) {
+			$t = $module['releases'][0] + array('kind' => 'release', 'compatible' => false);
+		}
 
 		return $t;
+	}
+
+	/**
+	 * The versions of Dolibarr a version declares (its own bounds, else those of the module): « 16 – 24 »,
+	 * « ≥ 19 », « ≤ 24 », '' when it says nothing.
+	 *
+	 * @param array|null $entry  Release or channel
+	 * @param array      $module Module of the index
+	 * @return string
+	 */
+	public static function compatLabel($entry, array $module)
+	{
+		$min = (null !== $entry ? ($entry['dolibarr']['min'] ?? null) : null) ?? $module['dolibarr']['min'];
+		$max = (null !== $entry ? ($entry['dolibarr']['max'] ?? null) : null) ?? $module['dolibarr']['max'];
+		$short = function ($v) {
+			return null === $v ? null : preg_replace('/\.0+$|\.99$/', '', (string) $v);
+		};
+		$min = $short($min);
+		$max = $short($max);
+		if (null !== $min && null !== $max) {
+			return $min === $max ? $min : $min.' – '.$max;
+		}
+
+		return null !== $min ? '≥ '.$min : (null !== $max ? '≤ '.$max : '');
 	}
 
 	/**
