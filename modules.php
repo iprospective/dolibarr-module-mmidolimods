@@ -102,6 +102,7 @@ if ('confirm_install' === $action && GETPOST('confirm', 'alpha') === 'yes') {
 		}
 	}
 	$installer = new DoliModsInstaller($db);
+	$installer->force = in_array(GETPOST('force', 'alpha'), array('on', '1', 'true'), true); // the checkbox of the dialog sends « on »
 	if (null === $entry) {
 		setEventMessages($langs->trans('MMIDoliModsErrorNothingToInstall'), null, 'errors');
 	} elseif ($installer->install($module, $entry['module'], $entry['target'], $repositories[$entry['repository']], $installed, null !== $installed ? $installed['tracking']['method'] : 'auto')) {
@@ -142,7 +143,12 @@ print dol_get_fiche_head(mmidolimods_prepare_head(), 'modules', '', -1, 'technic
 
 if ('install' === $action) {
 	$what = isset($overview['installed'][$module]) ? 'MMIDoliModsConfirmUpdate' : 'MMIDoliModsConfirmInstall';
-	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&repository='.((int) GETPOST('repository', 'int')), $langs->trans(isset($overview['installed'][$module]) ? 'MMIDoliModsUpdate' : 'MMIDoliModsInstall'), $langs->trans($what, $module, dol_escape_htmltag(GETPOST('version', 'alphanohtml'))), 'confirm_install', '', 0, 1);
+	// a module under git can be updated over its local changes, set aside in a stash first
+	$questions = array();
+	if (isset($overview['installed'][$module]) && null !== $overview['installed'][$module]['git']) {
+		$questions[] = array('type' => 'checkbox', 'name' => 'force', 'label' => $langs->trans('MMIDoliModsForceUpdate'), 'value' => 0);
+	}
+	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&repository='.((int) GETPOST('repository', 'int')), $langs->trans(isset($overview['installed'][$module]) ? 'MMIDoliModsUpdate' : 'MMIDoliModsInstall'), $langs->trans($what, $module, dol_escape_htmltag(GETPOST('version', 'alphanohtml'))), 'confirm_install', $questions, 0, 1);
 }
 if ('restore' === $action) {
 	$backup = GETPOST('backup', 'alphanohtml');

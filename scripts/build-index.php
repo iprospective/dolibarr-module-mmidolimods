@@ -20,22 +20,29 @@
  * --git-url publishes the https URL of the remote « origin » (an ssh URL is not published: the web server of
  * the instances could not use it); --git-local publishes the folder itself, for instances on this machine;
  * --git-remote=NAME describes that remote as it is (fetched first): its https URL, its default branch as the
- * « dev » channel, its tags as the releases — what an instance will find when it fetches from it.
+ * « dev » channel, its tags as the releases — what an instance will find when it fetches from it;
+ * --alias=gitlab-mmi=https://gitlab.example.org/ translates a remote written with an ssh alias (gitlab-mmi:path).
  *
  * Nothing of the modules is run: their descriptor is read as text. Needs git.
  */
 if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
-$opts = getopt('', array('out:', 'base-url:', 'name::', 'tags::', 'git-url', 'git-local', 'git-remote:', 'help'), $rest);
+$opts = getopt('', array('out:', 'base-url:', 'name::', 'tags::', 'git-url', 'git-local', 'git-remote:', 'alias:', 'help'), $rest);
 $dirs = array_slice($argv, $rest);
 if (isset($opts['help']) || empty($opts['out']) || empty($opts['base-url']) || empty($dirs)) {
-	fwrite(STDERR, "usage: php build-index.php --out=DIR --base-url=URL [--name=NAME] [--tags=N] [--git-url|--git-local|--git-remote=NAME] MODULE_DIR…\n");
+	fwrite(STDERR, "usage: php build-index.php --out=DIR --base-url=URL [--name=NAME] [--tags=N] [--git-url|--git-local|--git-remote=NAME] [--alias=ALIAS=URL]… MODULE_DIR…\n");
 	exit(2);
 }
 $out = rtrim($opts['out'], '/');
 $base = rtrim($opts['base-url'], '/');
 $maxTags = isset($opts['tags']) ? max(0, (int) $opts['tags']) : 5;
+$aliases = array();
+foreach ((array) (isset($opts['alias']) ? $opts['alias'] : array()) as $a) {
+	if (preg_match('#^([A-Za-z0-9._-]+)=(https://\S+)$#', $a, $m)) {
+		$aliases[$m[1]] = rtrim($m[2], '/').'/';
+	}
+}
 @mkdir($out, 0775, true);
 
 /**
@@ -60,7 +67,11 @@ function git($dir, array $args)
  */
 function httpsUrl($remote)
 {
+	global $aliases;
 	$remote = trim((string) $remote);
+	if (preg_match('#^([A-Za-z0-9._-]+):(?!//)(.+)$#', $remote, $m) && isset($aliases[$m[1]])) {
+		return $aliases[$m[1]].ltrim($m[2], '/');
+	}
 	if (preg_match('#^git@([^:]+):(.+)$#', $remote, $m)) {
 		return 'https://'.$m[1].'/'.$m[2];
 	}

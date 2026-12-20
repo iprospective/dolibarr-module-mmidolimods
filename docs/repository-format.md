@@ -25,6 +25,7 @@ php scripts/build-index.php --out=/var/www/repo --base-url=https://repo.example.
   versions. C'est ce que trouvera une instance qui s'y servira — pour des dépôts publics.
 - `--git-url` ajoute l'URL `https` du remote `origin` ; une URL ssh n'est pas publiée.
 - `--git-local` publie le dossier du module, pour des instances de la même machine.
+- `--alias=gitlab-mmi=https://gitlab.example.org/` traduit un remote écrit avec un alias ssh.
 
 Un module sans étiquette n'est proposé que sur son canal `dev`.
 

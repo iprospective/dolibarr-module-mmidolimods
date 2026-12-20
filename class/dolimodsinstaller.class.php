@@ -32,6 +32,8 @@ class DoliModsInstaller
 	public $log = array();
 	/** @var string */
 	public $error = '';
+	/** @var bool update a module under git even with local changes: they are set aside in a stash first */
+	public $force = false;
 
 	/**
 	 * @param DoliDB $db Database handler
@@ -206,9 +208,12 @@ class DoliModsInstaller
 			}
 			$dest = null !== $installed ? $installed['dir'] : self::customRoot().'/'.$name;
 			if (null === $installed && file_exists($dest)) {
-				$this->error = 'MMIDoliModsErrorFolderExists';
+				// an empty folder (a submodule not initialized, for instance) takes the module; anything else is kept
+				if (!is_dir($dest) || array() !== array_diff((array) scandir($dest), array('.', '..')) || !@rmdir($dest)) {
+					$this->error = 'MMIDoliModsErrorFolderExists';
 
-				return false;
+					return false;
+				}
 			}
 			if (!is_writable(dirname($dest)) || (file_exists($dest) && !is_writable($dest))) {
 				$this->error = 'MMIDoliModsErrorNotWritable';
@@ -429,10 +434,22 @@ class DoliModsInstaller
 			return false;
 		}
 		if ('' !== $status['out']) {
-			$this->error = 'MMIDoliModsErrorLocalChanges';
-			$this->log[] = $status['out'];
+			if (!$this->force) {
+				$this->error = 'MMIDoliModsErrorLocalChanges';
+				$this->log[] = $status['out'];
 
-			return false;
+				return false;
+			}
+			// forced: the local changes are set aside, never lost (git stash list / git stash pop to get them back)
+			$label = 'mmidolimods '.dol_print_date(dol_now(), '%Y-%m-%d %H:%M').' : modifications locales avant mise à jour';
+			$stash = self::run(array('git', '-c', 'user.name=MMI DoliMods', '-c', 'user.email=mmidolimods@localhost', 'stash', 'push', '-m', $label), $dir);
+			if (0 !== $stash['code']) {
+				$this->error = 'MMIDoliModsErrorStash';
+				$this->log[] = $stash['out'];
+
+				return false;
+			}
+			$this->log[] = 'git stash: '.$label.' (git stash list, git stash pop)';
 		}
 		// the source is the git URL the repository gives for the module: the remote « origin » of a module is
 		// often usable by its developer only (an ssh alias, a key) and not by the user of the web server
