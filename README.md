@@ -11,6 +11,8 @@ perso, ou tout serveur qui publie un index au format DoliMods.
 - **À réactiver** : Dolibarr note la version d'un module quand on l'active ; quand le code a changé de
   version depuis, le module est signalé et un bouton le réactive (tables, menus, droits) sans perdre sa
   configuration.
+- **Faire son dépôt** : `scripts/build-index.php` produit l'index et les zips d'un dépôt à partir de dossiers
+  de modules git (une version par étiquette, un canal « dev »), à publier sur n'importe quel serveur web.
 - **url_last_version** : pour les modules qui ne sont dans aucun dépôt, la version annoncée par leur éditeur.
 
 - **Installer, mettre à jour, revenir en arrière** : par archive zip (empreinte vérifiée, ancienne version

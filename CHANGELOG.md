@@ -3,9 +3,14 @@
 ## [Non publié]
 
 ### Ajouté
+- Outil de construction d'un dépôt perso (`scripts/build-index.php`) : index et zips depuis des dossiers de modules git, une version par étiquette et un canal « dev ».
 - Dépôts de modules : URL d'un index au format DoliMods, clé chiffrée envoyée au seul hôte de l'index, lecture et cache.
 - Inventaire des modules installés hors du cœur : version, git (dépôt, submodule, worktree : branche, étiquette, remote) ou simples fichiers, rapprochement avec les dépôts par numéro, dépôt git ou nom.
 - Version suivie par module (stable, canal, version fixe) et version compatible disponible ; version annoncée par url_last_version sur demande.
 - Modules à réactiver (version activée différente de la version installée) et réactivation comme le rechargement du cœur.
 - Installation et mise à jour par archive zip : empreinte sha256 obligatoire, extraction refusant tout chemin sortant et tout lien symbolique, contrôle du descripteur (classe, numéro), version remplacée mise de côté et retour arrière possible.
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
+
+### Corrigé
+- Un module installé suit le dépôt d'où il vient et sa ligne de versions par défaut (le canal « dev » quand le dépôt n'a pas de version stable), au lieu de « stable ».
+- Après un retour arrière, la version notée est celle remise en place.

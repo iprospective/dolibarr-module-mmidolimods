@@ -130,7 +130,7 @@ class DoliModsInstaller
 			$ok = $this->zipInstall($name, $module, $target, $repo, $installed);
 		}
 		if ($ok) {
-			$this->recordInstall($name, $target);
+			$this->recordInstall($name, $target, 'stable' === $module['default_channel'] ? 'stable' : 'channel:'.$module['default_channel'], (int) $repo->id);
 		}
 
 		return $ok;
@@ -139,9 +139,11 @@ class DoliModsInstaller
 	/**
 	 * @param string $name   Module
 	 * @param array  $target Version installed
+	 * @param string $track  What a module installed for the first time follows: the default of its repository
+	 * @param int    $repoId Repository it comes from
 	 * @return void
 	 */
-	private function recordInstall($name, array $target)
+	private function recordInstall($name, array $target, $track, $repoId)
 	{
 		global $conf;
 		$set = "installed_version = ".(null === $target['version'] ? 'NULL' : "'".$this->db->escape($target['version'])."'")
@@ -149,7 +151,7 @@ class DoliModsInstaller
 			.", installed_at = '".$this->db->idate(dol_now())."'";
 		$res = $this->db->query('UPDATE '.MAIN_DB_PREFIX.'mmidolimods_tracking SET '.$set.' WHERE entity = '.((int) $conf->entity)." AND module = '".$this->db->escape($name)."'");
 		if (!$res || $this->db->affected_rows($res) < 1) {
-			$this->db->query('INSERT INTO '.MAIN_DB_PREFIX.'mmidolimods_tracking (entity, module, track, method, installed_version, installed_ref, installed_at) VALUES ('.((int) $conf->entity).", '".$this->db->escape($name)."', 'stable', 'auto', "
+			$this->db->query('INSERT INTO '.MAIN_DB_PREFIX.'mmidolimods_tracking (entity, module, fk_repository, track, method, installed_version, installed_ref, installed_at) VALUES ('.((int) $conf->entity).", '".$this->db->escape($name)."', ".((int) $repoId).", '".$this->db->escape($track)."', 'auto', "
 				.(null === $target['version'] ? 'NULL' : "'".$this->db->escape($target['version'])."'").', '.(null === $target['ref'] ? 'NULL' : "'".$this->db->escape($target['ref'])."'").", '".$this->db->idate(dol_now())."')");
 		}
 	}
@@ -566,6 +568,10 @@ class DoliModsInstaller
 			return false;
 		}
 		$this->log[] = 'restored '.$backup;
+		// the version restored is in the name of the backup: <module>-<version>-<date>
+		if (preg_match('/^'.preg_quote($name, '/').'-(.+)-\d{14}$/', $backup, $m)) {
+			$this->db->query('UPDATE '.MAIN_DB_PREFIX."mmidolimods_tracking SET installed_version = '".$this->db->escape($m[1])."', installed_ref = NULL, installed_at = '".$this->db->idate(dol_now())."' WHERE entity = ".((int) $conf->entity)." AND module = '".$this->db->escape($name)."'");
+		}
 
 		return true;
 	}

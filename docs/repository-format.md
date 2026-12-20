@@ -8,6 +8,21 @@ un dépôt git. Un dépôt peut être :
   dépôt git servi en HTTPS) — c'est le cas d'un dépôt perso ;
 - une URL générée par un service (dolimods.org), qui peut exiger une clé.
 
+## Construire un dépôt perso
+
+`scripts/build-index.php` fabrique un dépôt à partir de dossiers de modules suivis en git : une version
+par étiquette (`v1.2.0`, `1.2`…, les N plus récentes), un canal `dev` sur la branche courante, un zip par
+version (`git archive`, sous un dossier au nom du module) avec son empreinte. Le dossier produit se publie
+tel quel sur un serveur web ; son `index.json` est l'URL du dépôt.
+
+```bash
+php scripts/build-index.php --out=/var/www/repo --base-url=https://repo.example.org --name="Mes modules" \
+    [--tags=5] [--git-url] ~/modules/monmodule1 ~/modules/monmodule2
+```
+
+`--git-url` ajoute l'URL `https` du remote `origin` (installation par git) ; une URL ssh n'est pas
+publiée. Un module sans étiquette n'est proposé que sur son canal `dev`.
+
 ## Accès
 
 - `GET <url de l'index>` ; réponse `application/json`, encodage UTF-8.
