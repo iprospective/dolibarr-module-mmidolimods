@@ -114,3 +114,7 @@ MMIDoliModsNoStableTryChannel = aucune version stable publiée : suivre le canal
 MMIDoliModsForceUpdate = Forcer malgré les modifications locales (elles sont mises de côté dans un « git stash », récupérables par git stash pop)
 MMIDoliModsErrorStash = mise de côté des modifications locales impossible (git stash)
 MMIDoliModsUpdateTo = Mettre à jour vers %s
+MMIDoliModsSearchPlaceholder = mots-clés : nom, description, fonctionnalité…
+MMIDoliModsFound = %s module(s) sur %s
+MMIDoliModsNothingFound = Aucun module ne correspond.
+MMIDoliModsDetails = fiche

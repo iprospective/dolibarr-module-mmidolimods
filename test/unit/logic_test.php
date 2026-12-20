@@ -89,6 +89,18 @@ $g = DoliModsLogic::gitInfo($tmp.'/fork/htdocs/custom/mod');
 check('submodule with its own .git directory', 'submodule' === $g['kind'] && '20.0' === $g['branch']);
 exec('rm -rf '.escapeshellarg($tmp));
 
+// search: name, label, description, editor, features; every word, accents and case ignored
+$idx = DoliModsLogic::parseIndex(json_encode(array('modules' => array(
+	array('name' => 'acmestock', 'label' => 'Acme Stock', 'description' => 'Gestion des entrepôts', 'editor' => array('name' => 'Acme'),
+		'features' => array(array('ref' => 'g.lots', 'fr' => 'Suivi des lots et numéros de série', 'en' => 'Lot and serial tracking'), 'Étiquettes code-barres')),
+))));
+$mod = $idx['modules']['acmestock'];
+check('features kept', 2 === count($mod['features']) && 'Étiquettes code-barres' === $mod['features'][1]['label']);
+check('search in a feature, without accents', DoliModsLogic::matches($mod, 'etiquettes'));
+check('search in the english label of a feature', DoliModsLogic::matches($mod, 'serial'));
+check('every word is needed', DoliModsLogic::matches($mod, 'entrepôts acme') && !DoliModsLogic::matches($mod, 'entrepots facture'));
+check('empty search keeps all', DoliModsLogic::matches($mod, '  '));
+
 // reactivation
 check('last activation version read', '1.2' === DoliModsLogic::lastActivationVersion('{"authorid":1,"ip":"","lastactivationversion":"1.2"}'));
 check('no note', null === DoliModsLogic::lastActivationVersion(null));

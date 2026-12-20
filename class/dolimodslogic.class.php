@@ -69,6 +69,7 @@ class DoliModsLogic
 				'dolibarr' => self::range(isset($m['dolibarr']) ? $m['dolibarr'] : null),
 				'php' => self::range(isset($m['php']) ? $m['php'] : null),
 				'git' => isset($m['git']['url']) ? (string) $m['git']['url'] : null,
+				'features' => self::features(isset($m['features']) ? $m['features'] : array()),
 				'releases' => $releases,
 				'channels' => $channels,
 				'default_channel' => isset($m['default_channel']) ? strtolower((string) $m['default_channel']) : 'stable',
@@ -76,6 +77,80 @@ class DoliModsLogic
 		}
 
 		return array('name' => isset($data['name']) ? (string) $data['name'] : '', 'modules' => $modules, 'generated_at' => isset($data['generated_at']) ? (string) $data['generated_at'] : null);
+	}
+
+	/**
+	 * The features of a module: strings, or {ref, fr, en} / {label}.
+	 *
+	 * @param mixed $list Features of the index
+	 * @return list<array{label: string, en: ?string}>
+	 */
+	private static function features($list)
+	{
+		$out = array();
+		foreach (is_array($list) ? $list : array() as $f) {
+			if (is_string($f) && '' !== trim($f)) {
+				$out[] = array('label' => trim($f), 'en' => null);
+			} elseif (is_array($f)) {
+				$label = isset($f['fr']) ? $f['fr'] : (isset($f['label']) ? $f['label'] : (isset($f['en']) ? $f['en'] : ''));
+				if ('' !== trim((string) $label)) {
+					$out[] = array('label' => trim((string) $label), 'en' => isset($f['en']) ? (string) $f['en'] : null);
+				}
+			}
+			if (count($out) >= 60) {
+				break;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Lower case without accents, for comparing words.
+	 *
+	 * @param string $s Text
+	 * @return string
+	 */
+	public static function fold($s)
+	{
+		$s = mb_strtolower((string) $s, 'UTF-8');
+		if (function_exists('transliterator_transliterate')) {
+			$t = transliterator_transliterate('Any-Latin; Latin-ASCII', $s);
+			if (false !== $t) {
+				return $t;
+			}
+		}
+
+		return strtr($s, array('à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'í' => 'i', 'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u', 'ÿ' => 'y', 'ñ' => 'n', 'œ' => 'oe', 'æ' => 'ae'));
+	}
+
+	/**
+	 * Whether a module of an index matches a search: every word of it is in its name, label, description,
+	 * editor or features (accents and case ignored).
+	 *
+	 * @param array  $module Module of the index
+	 * @param string $query  Words
+	 * @return bool
+	 */
+	public static function matches(array $module, $query)
+	{
+		$words = preg_split('/[\s,;]+/u', self::fold($query), -1, PREG_SPLIT_NO_EMPTY);
+		if (empty($words)) {
+			return true;
+		}
+		$parts = array($module['name'], $module['label'], $module['description'], $module['editor']);
+		foreach (isset($module['features']) ? $module['features'] : array() as $f) {
+			$parts[] = $f['label'];
+			$parts[] = (string) $f['en'];
+		}
+		$hay = self::fold(implode(' ', $parts));
+		foreach ($words as $w) {
+			if (false === strpos($hay, $w)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

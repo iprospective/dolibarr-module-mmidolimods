@@ -3,6 +3,8 @@
 ## [Non publié]
 
 ### Ajouté
+- Recherche par mots-clés parmi les modules proposés par les dépôts (nom, libellé, description, éditeur, fonctionnalités ; tous les mots, sans accents ni casse) et pagination par 50 ; chaque module montre ses premières fonctionnalités et un lien vers sa fiche.
+- Format d'index : champ `features` (ce que fait le module).
 - Une mise à jour disponible montre la version visée (« 1.0 → 1.2.0 », ou « 1.0 → 1.0 (5dadcf4) » quand un canal avance sans changer de numéro), et le bouton la nomme (« Mettre à jour vers … »).
 - Mise à jour forcée d'un module suivi en git malgré des modifications locales : case « Forcer » de la confirmation ; les modifications sont mises de côté dans un `git stash` nommé et daté, jamais perdues.
 - `build-index.php --alias=ALIAS=URL` traduit les remotes écrits avec un alias ssh (`gitlab-mmi:chemin`) en URL https.

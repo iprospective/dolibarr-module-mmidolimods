@@ -282,22 +282,62 @@ if (empty($overview['installed'])) {
 }
 print '</table></div>';
 
-// what the repositories offer and is not installed
+// what the repositories offer and is not installed: searched by keywords, a page at a time
 if (!empty($overview['available'])) {
+	$q = trim(GETPOST('q', 'alphanohtml'));
+	$perPage = 50;
+	$found = array_values(array_filter($overview['available'], function ($a) use ($q) {
+		return DoliModsLogic::matches($a['module'], $q);
+	}));
+	$pages = max(1, (int) ceil(count($found) / $perPage));
+	$page = min($pages, max(1, (int) GETPOST('p', 'int')));
 	print '<br>'.load_fiche_titre($langs->trans('MMIDoliModsNotInstalled'), '', '');
+	print '<form method="GET" action="'.$_SERVER['PHP_SELF'].'#available" id="available" class="marginbottomonly">';
+	print '<input type="search" name="q" class="minwidth300" value="'.dol_escape_htmltag($q).'" placeholder="'.dol_escape_htmltag($langs->trans('MMIDoliModsSearchPlaceholder')).'" autofocus> ';
+	print '<input type="submit" class="button small" value="'.$langs->trans('Search').'">';
+	if ('' !== $q) {
+		print ' <a href="'.$_SERVER['PHP_SELF'].'#available">'.$langs->trans('RemoveFilter').'</a>';
+	}
+	print ' <span class="opacitymedium">'.$langs->trans('MMIDoliModsFound', count($found), count($overview['available'])).'</span>';
+	print '</form>';
+	$link = function ($p) use ($q) {
+		return $_SERVER['PHP_SELF'].'?q='.urlencode($q).'&p='.((int) $p).'#available';
+	};
+	$pager = '';
+	if ($pages > 1) {
+		$pager = '<div class="right">'.($page > 1 ? '<a href="'.$link($page - 1).'">‹</a> ' : '').$langs->trans('Page').' '.$page.' / '.$pages.($page < $pages ? ' <a href="'.$link($page + 1).'">›</a>' : '').'</div>';
+	}
+	print $pager;
 	print '<div class="div-table-responsive"><table class="noborder centpercent">';
 	print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsRepository').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
-	foreach ($overview['available'] as $a) {
+	foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $a) {
 		$mod = $a['module'];
 		$t = $a['target'];
-		print '<tr class="oddeven"><td><span class="bold">'.dol_escape_htmltag($mod['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($mod['name']).($mod['numero'] ? ' · n° '.((int) $mod['numero']) : '').($mod['editor'] ? ' · '.dol_escape_htmltag($mod['editor']) : '').'</span></td>';
-		print '<td class="small">'.dol_escape_htmltag(dol_trunc($mod['description'], 160)).'</td>';
-		print '<td>'.dol_escape_htmltag($repositories[$a['repository']]->label).'</td>';
-		print '<td>'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] ? $t['version'] : $t['ref'])) : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>').'</td>';
+		print '<tr class="oddeven"><td class="tdtop"><span class="bold">'.dol_escape_htmltag($mod['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($mod['name']).($mod['numero'] ? ' · n° '.((int) $mod['numero']) : '').($mod['editor'] ? ' · '.dol_escape_htmltag($mod['editor']) : '').'</span>'
+			.('' !== $mod['homepage'] ? '<br><a class="small" href="'.dol_escape_htmltag($mod['homepage']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('MMIDoliModsDetails').'</a>' : '').'</td>';
+		$features = array_slice($mod['features'], 0, 6);
+		print '<td class="small tdtop">'.dol_escape_htmltag(dol_trunc($mod['description'], 260));
+		if (!empty($features)) {
+			print '<div class="paddingtop">';
+			foreach ($features as $f) {
+				print '<span class="badge badge-secondary marginrightonly" title="'.dol_escape_htmltag((string) $f['en']).'">'.dol_escape_htmltag($f['label']).'</span>';
+			}
+			if (count($mod['features']) > 6) {
+				print '<span class="opacitymedium">+'.(count($mod['features']) - 6).'</span>';
+			}
+			print '</div>';
+		}
+		print '</td>';
+		print '<td class="tdtop">'.dol_escape_htmltag($repositories[$a['repository']]->label).'</td>';
+		print '<td class="tdtop">'.(null !== $t ? dol_escape_htmltag((string) (null !== $t['version'] ? $t['version'] : $t['ref'])) : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsNoCompatibleVersion').'</span>').'</td>';
 		$installable = null !== $t && $t['compatible'] && ((null !== $t['zip'] && null !== $t['zip']['sha256']) || (null !== $mod['git'] && null !== $t['ref']));
-		print '<td class="right">'.($installable ? '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($mod['name']).'&repository='.((int) $a['repository']).'&version='.urlencode((string) (null !== $t['version'] ? $t['version'] : $t['ref'])).'&token='.newToken().'">'.$langs->trans('MMIDoliModsInstall').'</a>' : '').'</td></tr>';
+		print '<td class="right tdtop">'.($installable ? '<a class="butAction small" href="'.$_SERVER['PHP_SELF'].'?action=install&module='.urlencode($mod['name']).'&repository='.((int) $a['repository']).'&version='.urlencode((string) (null !== $t['version'] ? $t['version'] : $t['ref'])).'&token='.newToken().'">'.$langs->trans('MMIDoliModsInstall').'</a>' : '').'</td></tr>';
+	}
+	if (empty($found)) {
+		print '<tr class="oddeven"><td colspan="5"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNothingFound').'</span></td></tr>';
 	}
 	print '</table></div>';
+	print $pager;
 }
 
 print dol_get_fiche_end();

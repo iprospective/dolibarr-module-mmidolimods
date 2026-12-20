@@ -56,6 +56,7 @@ Un module sans étiquette n'est proposé que sur son canal `dev`.
       "editor": {"name": "iProspective", "url": "https://iprospective.fr"},
       "license": "GPL-3.0-or-later",
       "homepage": "https://dolimods.org/modules/mmiredmine",
+      "features": [{"ref": "g.redmine_sync", "fr": "Synchronisation des tickets Redmine", "en": "Redmine tickets sync"}],
       "dolibarr": {"min": "19.0", "max": "24.99"},
       "php": {"min": "7.4"},
       "git": {"url": "https://repo.dolimods.org/dolibarr/thirdparty/modules/lemathou/dolibarr-module-mmiredmine.git"},
@@ -85,7 +86,8 @@ Un module sans étiquette n'est proposé que sur son canal `dev`.
 | `name` | oui | Nom du module = son dossier dans `custom/` (minuscules), et `MAIN_MODULE_<NAME>`. |
 | `class` | non | Classe du descripteur (`modXxx`) ; sert au rapprochement. |
 | `numero` | conseillé | Numéro du module ; rapprochement le plus sûr. |
-| `label`, `description`, `editor`, `license`, `homepage` | non | Métadonnées affichées. |
+| `label`, `description`, `editor`, `license`, `homepage` | non | Métadonnées affichées (la description en texte simple). |
+| `features` | non | Ce que fait le module : une liste de chaînes, ou d'objets `{"ref": "…", "fr": "…", "en": "…"}`. Affichées et cherchées par la recherche par mots-clés. |
 | `dolibarr.min` / `dolibarr.max`, `php.min` | non | Compatibilité du module (une version peut la préciser). |
 | `git.url` | non | Dépôt git du module (installation et mise à jour par git). |
 | `releases[]` | non | Versions stables, de la plus récente à la plus ancienne ou non triées. |
