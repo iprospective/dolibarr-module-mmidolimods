@@ -146,3 +146,4 @@ MMIDoliModsPlanFailed = Échec de l'installation de %s
 MMIDoliModsPlanPartly = Déjà installé(s) avant l'échec : %s.
 MMIDoliModsErrorNoRepository = dépôt introuvable
 MMIDoliModsErrorActivate = activation impossible
+MMIDoliModsSeeSearch = %s module(s) proposé(s) par les dépôts et non installé(s) : voir l'onglet <a href="%s">Rechercher un module</a>.

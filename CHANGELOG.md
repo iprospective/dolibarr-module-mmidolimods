@@ -2,6 +2,9 @@
 
 ## [Non publié]
 
+### Modifié
+- La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
+
 ### Ajouté
 - Onglet « Rechercher un module » : recherche multicritère (mots-clés, domaine, éditeur, dépôt, compatibilité avec ce Dolibarr, versions stables seulement ; tri par pertinence, nom ou éditeur) et installation facilitée en cascade — le plan (dépendances à installer d'abord, modules du cœur requis, introuvables, conflits) est montré avant toute action ; la case « Activer ensuite » active le module avec ses dépendances.
 - Format d'index : champs `depends` et `conflicts` (noms, ou `{name, core}`), `domains`, `category`.

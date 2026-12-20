@@ -146,3 +146,4 @@ MMIDoliModsPlanFailed = Installing %s failed
 MMIDoliModsPlanPartly = Already installed before the failure: %s.
 MMIDoliModsErrorNoRepository = repository not found
 MMIDoliModsErrorActivate = enabling failed
+MMIDoliModsSeeSearch = %s module(s) offered by the repositories and not installed: see the <a href="%s">Search a module</a> tab.
