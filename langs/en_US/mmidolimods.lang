@@ -154,3 +154,5 @@ MMIDoliModsCompat = Dolibarr %s
 MMIDoliModsAnyEditor = all editors
 MMIDoliModsPerPage = %s per page
 MMIDoliModsDomains = Domains
+MMIDoliModsAdminTab = DoliMods: repositories and updates
+MMIDoliModsAdminTabHelp = Search, install and update modules from repositories (MMI DoliMods)

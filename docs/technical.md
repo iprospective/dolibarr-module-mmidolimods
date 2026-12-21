@@ -36,7 +36,7 @@ jour. Aucune dépendance à d'autres modules MMI : c'est lui qui les installe.
 
 ## 4. Hooks et triggers
 
-Aucun.
+Aucun. L'onglet de la page des modules du cœur (`admin/modules.php`), que le cœur ne laisse pas compléter (`modules_prepare_head()` n'appelle pas `complete_head_from_modules()`), est ajouté par `js/admintab.js.php` (déclaré dans `module_parts['js']`) : il copie un onglet existant, pour les seuls administrateurs.
 
 ## 5. Configuration
 

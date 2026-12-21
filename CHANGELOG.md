@@ -6,6 +6,7 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- Onglet « DoliMods » sur la page des modules de Dolibarr (admin/modules.php), pour les administrateurs, vers la recherche de modules : le cœur n'offrant pas de hook pour ces onglets, un petit script le copie d'un onglet existant (chargé seulement quand le module est activé). Version 0.2.0 : à réactiver pour qu'il apparaisse.
 - Recherche : nombre de modules par page (10 à 200), gardé dans la configuration du module ; éditeur choisi dans une liste (ceux des dépôts) ; colonnes Éditeur et Domaines, chacun un lien qui filtre ; bouton « Relire les dépôts ».
 - Lien vers la page de configuration de chaque module activé (construit comme sur la page des modules de Dolibarr), dans la liste des modules installés et dans la recherche.
 - Versions de Dolibarr compatibles affichées (« Dolibarr 16 – 24 », celles de la version proposée, sinon du module ; celles que déclare le module installé) ; une version incompatible n'est jamais installée : ni bouton, ni plan possible si une dépendance l'est, et l'installateur la refuse.

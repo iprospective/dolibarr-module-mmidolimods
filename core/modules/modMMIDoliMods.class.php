@@ -45,10 +45,11 @@ class modMMIDoliMods extends DolibarrModules
 		$this->descriptionlong = "ModuleMMIDoliModsDescLong";
 		$this->editor_name = 'Mathieu Moulin iProspective (MMI)';
 		$this->editor_url = 'https://iprospective.fr';
-		$this->version = '0.1.0';
+		$this->version = '0.2.0';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'technic';
-		$this->module_parts = array();
+		// the « DoliMods » tab of the page of the modules (admin/modules.php)
+		$this->module_parts = array('js' => array('/mmidolimods/js/admintab.js.php'));
 		$this->dirs = array('/mmidolimods/cache', '/mmidolimods/backup', '/mmidolimods/temp');
 		$this->config_page_url = array("setup.php@mmidolimods");
 		$this->depends = array();
