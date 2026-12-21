@@ -72,6 +72,15 @@ if ('confirm_reactivate' === $action && GETPOST('confirm', 'alpha') === 'yes') {
 	header('Location: '.$_SERVER['PHP_SELF']);
 	exit;
 }
+if ('confirm_disableorphan' === $action && GETPOST('confirm', 'alpha') === 'yes') {
+	if ($inventory->disableOrphan($module)) {
+		setEventMessages($langs->trans('MMIDoliModsOrphanDisabled', $module), null);
+	} else {
+		setEventMessages($langs->trans('Error'), null, 'errors');
+	}
+	header('Location: '.$_SERVER['PHP_SELF']);
+	exit;
+}
 if ('settrack' === $action) {
 	$repo = GETPOST('repository', 'int');
 	$track = GETPOST('track_'.$module, 'alphanohtml');
@@ -153,6 +162,9 @@ if ('install' === $action) {
 if ('restore' === $action) {
 	$backup = GETPOST('backup', 'alphanohtml');
 	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module).'&backup='.urlencode($backup), $langs->trans('MMIDoliModsRestore'), $langs->trans('MMIDoliModsConfirmRestore', $module, dol_escape_htmltag($backup)), 'confirm_restore', '', 0, 1);
+}
+if ('disableorphan' === $action) {
+	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module), $langs->trans('MMIDoliModsDisableOrphan'), $langs->trans('MMIDoliModsConfirmDisableOrphan', $module), 'confirm_disableorphan', '', 0, 1);
 }
 if ('reactivate' === $action) {
 	print $form->formconfirm($_SERVER['PHP_SELF'].'?module='.urlencode($module), $langs->trans('MMIDoliModsReactivate'), $langs->trans('MMIDoliModsConfirmReactivate', $module), 'confirm_reactivate', '', 0, 1);
@@ -288,6 +300,34 @@ if (empty($overview['installed'])) {
 	print '<tr class="oddeven"><td colspan="8"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNoModuleInstalled').'</span></td></tr>';
 }
 print '</table></div>';
+
+// the modules enabled whose code is not there: their menus lead to missing pages
+$orphans = $inventory->orphans();
+if (!empty($orphans)) {
+	$where = array();
+	foreach ($overview['available'] as $a) {
+		if (!isset($where[$a['module']['name']])) {
+			$where[$a['module']['name']] = $a;
+		}
+	}
+	print '<br>'.load_fiche_titre($langs->trans('MMIDoliModsOrphans').' <span class="badge badge-status8">'.count($orphans).'</span>', '', '');
+	print '<div class="opacitymedium marginbottomonly">'.$langs->trans('MMIDoliModsOrphansHelp').'</div>';
+	print '<div class="div-table-responsive-no-min"><table class="noborder centpercent">';
+	print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('MMIDoliModsOrphanCode').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
+	foreach ($orphans as $name => $o) {
+		$a = isset($where[$name]) ? $where[$name] : null;
+		print '<tr class="oddeven"><td><span class="bold">'.dol_escape_htmltag($name).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($o['const']).'</span></td>';
+		print '<td>'.$langs->trans('empty' === $o['folder'] ? 'MMIDoliModsOrphanEmpty' : 'MMIDoliModsOrphanMissing').'</td>';
+		print '<td>'.(null !== $a && null !== $a['target'] ? dol_escape_htmltag((string) (null !== $a['target']['version'] ? $a['target']['version'] : $a['target']['ref'])) : '<span class="opacitymedium">'.$langs->trans('MMIDoliModsInNoRepository').'</span>').'</td>';
+		print '<td class="right nowraponall">';
+		if (null !== $a && null !== $a['target'] && $a['target']['compatible']) {
+			print '<a class="butAction small" href="'.dol_buildpath('/mmidolimods/search.php', 1).'?action=install&module='.urlencode($name).'&repository='.((int) $a['repository']).'&token='.newToken().'">'.$langs->trans('MMIDoliModsInstall').'</a>';
+		}
+		print '<a class="butActionDelete small" href="'.$_SERVER['PHP_SELF'].'?action=disableorphan&module='.urlencode($name).'&token='.newToken().'">'.$langs->trans('MMIDoliModsDisableOrphan').'</a>';
+		print '</td></tr>';
+	}
+	print '</table></div>';
+}
 
 // what the repositories offer and is not installed: in the search tab
 if (!empty($overview['available'])) {

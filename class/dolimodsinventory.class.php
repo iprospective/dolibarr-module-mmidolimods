@@ -270,6 +270,101 @@ class DoliModsInventory
 	}
 
 	/**
+	 * The modules enabled in the database whose code is not there (an empty folder: a submodule never
+	 * fetched; no folder: a module removed without being disabled). Their menus lead to missing pages.
+	 *
+	 * @return array<string, array{name: string, const: string, folder: string}> name => module, folder: empty|missing
+	 */
+	public function orphans()
+	{
+		global $conf;
+		$known = array();
+		foreach (dolGetModulesDirs() as $dir) {
+			foreach ((array) glob(rtrim($dir, '/').'/mod*.class.php') as $file) {
+				$known['MAIN_MODULE_'.strtoupper(preg_replace('/^mod/i', '', basename($file, '.class.php')))] = true;
+			}
+		}
+		$enabled = array();
+		$sql = "SELECT name FROM ".MAIN_DB_PREFIX."const WHERE name LIKE 'MAIN\\_MODULE\\_%' AND value = '1' AND entity IN (0, ".((int) $conf->entity).")";
+		$res = $this->db->query($sql);
+		while ($res && ($obj = $this->db->fetch_object($res))) {
+			$enabled[(string) $obj->name] = true;
+		}
+		$out = array();
+		foreach (array_keys($enabled) as $const) {
+			if (isset($known[$const]) || !preg_match('/^MAIN_MODULE_[A-Z0-9]+$/', $const)) {
+				continue; // a module that is there, or a part of one (MAIN_MODULE_X_TRIGGERS…)
+			}
+			$name = strtolower(substr($const, 12));
+			$folder = 'missing';
+			foreach (dolGetModulesDirs() as $dir) {
+				// the modules dir is <root>/<module>/core/modules/: look for <root>/<module>
+				$root = dirname(dirname(dirname(rtrim($dir, '/'))));
+				if (is_dir($root.'/'.$name)) {
+					$folder = 'empty';
+				}
+			}
+			if ('missing' === $folder && isset($conf->file->dol_document_root)) {
+				foreach ((array) $conf->file->dol_document_root as $root) {
+					if (is_dir($root.'/'.$name)) {
+						$folder = 'empty';
+					}
+				}
+			}
+			$out[$name] = array('name' => $name, 'const' => $const, 'folder' => $folder);
+		}
+		ksort($out);
+
+		return $out;
+	}
+
+	/**
+	 * Disables a module whose code is gone, as the core does when it disables one: its constants (and
+	 * those of its parts), its menus, its boxes and its permissions. Its data (tables, documents) is kept.
+	 *
+	 * @param string $name Module name (lower case)
+	 * @return bool
+	 */
+	public function disableOrphan($name)
+	{
+		global $conf;
+		$orphans = $this->orphans();
+		if (!isset($orphans[$name])) {
+			return false;
+		}
+		$up = strtoupper($name);
+		$e = (int) $conf->entity;
+		// its constant and those of its parts (MAIN_MODULE_X_TRIGGERS…), by their exact names
+		$consts = array();
+		$res = $this->db->query("SELECT name FROM ".MAIN_DB_PREFIX."const WHERE name LIKE 'MAIN_MODULE_%' AND entity IN (0, ".$e.")");
+		while ($res && ($obj = $this->db->fetch_object($res))) {
+			if ($obj->name === 'MAIN_MODULE_'.$up || 0 === strpos($obj->name, 'MAIN_MODULE_'.$up.'_')) {
+				$consts[] = "'".$this->db->escape($obj->name)."'";
+			}
+		}
+		$this->db->begin();
+		$sql = array(
+			"DELETE FROM ".MAIN_DB_PREFIX."const WHERE name IN (".implode(', ', $consts).") AND entity IN (0, ".$e.")",
+			"DELETE FROM ".MAIN_DB_PREFIX."menu WHERE module = '".$this->db->escape($name)."' AND entity = ".$e,
+			"DELETE FROM ".MAIN_DB_PREFIX."boxes WHERE entity = ".$e." AND box_id IN (SELECT rowid FROM ".MAIN_DB_PREFIX."boxes_def WHERE file LIKE '%@".$this->db->escape($name)."')",
+			"DELETE FROM ".MAIN_DB_PREFIX."boxes_def WHERE file LIKE '%@".$this->db->escape($name)."' AND entity = ".$e,
+			"DELETE FROM ".MAIN_DB_PREFIX."user_rights WHERE entity = ".$e." AND fk_id IN (SELECT id FROM ".MAIN_DB_PREFIX."rights_def WHERE module = '".$this->db->escape($name)."' AND entity = ".$e.")",
+			"DELETE FROM ".MAIN_DB_PREFIX."usergroup_rights WHERE entity = ".$e." AND fk_id IN (SELECT id FROM ".MAIN_DB_PREFIX."rights_def WHERE module = '".$this->db->escape($name)."' AND entity = ".$e.")",
+			"DELETE FROM ".MAIN_DB_PREFIX."rights_def WHERE module = '".$this->db->escape($name)."' AND entity = ".$e,
+		);
+		foreach ($sql as $q) {
+			if (!$this->db->query($q)) {
+				$this->db->rollback();
+
+				return false;
+			}
+		}
+		$this->db->commit();
+
+		return true;
+	}
+
+	/**
 	 * The version announced by the url_last_version of a module (a plain version number, the mechanism of Dolibarr).
 	 *
 	 * @param string $url URL declared by the descriptor

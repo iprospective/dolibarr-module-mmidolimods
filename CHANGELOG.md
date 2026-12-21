@@ -6,6 +6,7 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- Modules activés sans code (dossier vide : submodule non récupéré ; dossier absent : module retiré sans être désactivé), dont les menus mènent à des pages inexistantes : listés sous les modules installés, avec « Installer » quand un dépôt le propose, et « Désactiver » (constantes, menus, widgets et droits retirés comme par le cœur ; données gardées).
 - Recherche : popularité (étoiles et forks du dépôt d'origine, avis des membres) et note de qualité du catalogue (sur 100, lien vers la fiche) ; tri « les plus populaires » et « les mieux notés », filtre de qualité minimale ; la pertinence départage par la qualité puis les étoiles.
 - À l'activation, le dépôt dolimods.org (https://dolimods.org/repo/index.json) est déclaré quand aucun dépôt ne l'est encore.
 - Onglet « DoliMods » sur la page des modules de Dolibarr (admin/modules.php), pour les administrateurs, vers la recherche de modules : le cœur n'offrant pas de hook pour ces onglets, un petit script le copie d'un onglet existant (chargé seulement quand le module est activé). Version 0.2.0 : à réactiver pour qu'il apparaisse.
