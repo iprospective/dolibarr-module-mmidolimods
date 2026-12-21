@@ -74,6 +74,13 @@ class DoliModsLogic
 				'conflicts' => self::links(isset($m['conflicts']) ? $m['conflicts'] : array()),
 				'domains' => self::domains(isset($m['domains']) ? $m['domains'] : array()),
 				'category' => isset($m['category']) ? (string) $m['category'] : '',
+				// popularity (stars and forks of its repository, members' ratings) and quality score (0-100) of the catalogue
+				'stars' => isset($m['popularity']['stars']) ? max(0, (int) $m['popularity']['stars']) : 0,
+				'forks' => isset($m['popularity']['forks']) ? max(0, (int) $m['popularity']['forks']) : 0,
+				'rating' => isset($m['popularity']['rating']['average'], $m['popularity']['rating']['count']) && (int) $m['popularity']['rating']['count'] > 0
+					? array('average' => min(5.0, max(0.0, (float) $m['popularity']['rating']['average'])), 'count' => (int) $m['popularity']['rating']['count']) : null,
+				'quality' => isset($m['quality']['score']) && is_numeric($m['quality']['score']) ? min(100, max(0, (int) $m['quality']['score'])) : null,
+				'quality_url' => isset($m['quality']['url']) && preg_match('#^https?://#i', (string) $m['quality']['url']) ? (string) $m['quality']['url'] : '',
 				'releases' => $releases,
 				'channels' => $channels,
 				'default_channel' => isset($m['default_channel']) ? strtolower((string) $m['default_channel']) : 'stable',
@@ -148,7 +155,7 @@ class DoliModsLogic
 	 * The modules of the indexes matching a search, the most relevant first.
 	 *
 	 * @param array  $indexes  repository id => parsed index
-	 * @param array  $criteria q (words), repository (id), domain (code), editor (text), compatible (bool), stable (bool), sort (relevance|name|editor)
+	 * @param array  $criteria q (words), repository (id), domain (code), editor (text), compatible (bool), stable (bool), quality (minimum score), sort (relevance|name|editor|stars|quality)
 	 * @param string $dolibarr DOL_VERSION
 	 * @param string $php      PHP_VERSION
 	 * @return list<array{repository: int, module: array, target: ?array, score: int}>
@@ -183,6 +190,9 @@ class DoliModsLogic
 				if (!empty($criteria['stable']) && empty($m['releases'])) {
 					continue;
 				}
+				if (!empty($criteria['quality']) && (null === $m['quality'] || $m['quality'] < (int) $criteria['quality'])) {
+					continue;
+				}
 				// relevance: a word in the name or label weighs 3, in a feature 2, elsewhere 1
 				$score = 0;
 				$head = self::fold($m['name'].' '.$m['label']);
@@ -202,8 +212,15 @@ class DoliModsLogic
 			if ('name' === $sort) {
 				return strcmp(self::fold($a['module']['label']), self::fold($b['module']['label']));
 			}
+			if ('stars' === $sort) {
+				return array($b['module']['stars'], (int) $b['module']['quality']) <=> array($a['module']['stars'], (int) $a['module']['quality']) ?: strcmp($a['module']['name'], $b['module']['name']);
+			}
+			if ('quality' === $sort) {
+				return array((int) $b['module']['quality'], $b['module']['stars']) <=> array((int) $a['module']['quality'], $a['module']['stars']) ?: strcmp($a['module']['name'], $b['module']['name']);
+			}
 
-			return array($b['score'], count($b['module']['features'])) <=> array($a['score'], count($a['module']['features'])) ?: strcmp($a['module']['name'], $b['module']['name']);
+			// relevance, then quality and popularity
+			return array($b['score'], (int) $b['module']['quality'], $b['module']['stars']) <=> array($a['score'], (int) $a['module']['quality'], $a['module']['stars']) ?: strcmp($a['module']['name'], $b['module']['name']);
 		});
 
 		return $out;

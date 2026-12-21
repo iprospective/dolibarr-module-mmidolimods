@@ -128,3 +128,12 @@ branche par défaut.
 
 Le champ `dolimods` donne la version du format. Un champ inconnu est ignoré ; un index d'une
 version supérieure à celle que le module comprend est refusé avec un message.
+
+### Popularité et qualité (facultatif)
+
+```json
+"popularity": {"stars": 71, "forks": 12, "rating": {"average": 4.3, "count": 5}},
+"quality": {"score": 94, "url": "https://dolimods.org/qualite"}
+```
+
+`stars` et `forks` : ceux du dépôt d'origine ; `rating` : note moyenne (sur 5) et nombre d'avis ; `quality.score` : note de qualité sur 100. Le module s'en sert pour l'affichage, le tri et le filtre de la recherche.

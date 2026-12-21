@@ -6,6 +6,7 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- Recherche : popularité (étoiles et forks du dépôt d'origine, avis des membres) et note de qualité du catalogue (sur 100, lien vers la fiche) ; tri « les plus populaires » et « les mieux notés », filtre de qualité minimale ; la pertinence départage par la qualité puis les étoiles.
 - À l'activation, le dépôt dolimods.org (https://dolimods.org/repo/index.json) est déclaré quand aucun dépôt ne l'est encore.
 - Onglet « DoliMods » sur la page des modules de Dolibarr (admin/modules.php), pour les administrateurs, vers la recherche de modules : le cœur n'offrant pas de hook pour ces onglets, un petit script le copie d'un onglet existant (chargé seulement quand le module est activé). Version 0.2.0 : à réactiver pour qu'il apparaisse.
 - Recherche : nombre de modules par page (10 à 200), gardé dans la configuration du module ; éditeur choisi dans une liste (ceux des dépôts) ; colonnes Éditeur et Domaines, chacun un lien qui filtre ; bouton « Relire les dépôts ».

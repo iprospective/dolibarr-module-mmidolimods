@@ -137,5 +137,23 @@ check('a dependency incompatible with this Dolibarr blocks the plan', !$plan['ok
 check('last activation version read', '1.2' === DoliModsLogic::lastActivationVersion('{"authorid":1,"ip":"","lastactivationversion":"1.2"}'));
 check('no note', null === DoliModsLogic::lastActivationVersion(null));
 
+// popularity and quality
+$pq = DoliModsLogic::parseIndex(json_encode(array('format' => 1, 'modules' => array(
+	array('name' => 'aaa', 'label' => 'A', 'git' => array('url' => 'https://example.org/a.git'), 'popularity' => array('stars' => 12, 'forks' => 3, 'rating' => array('average' => 4.26, 'count' => 5)), 'quality' => array('score' => 55)),
+	array('name' => 'bbb', 'label' => 'B', 'git' => array('url' => 'https://example.org/b.git'), 'popularity' => array('stars' => 40), 'quality' => array('score' => 91)),
+	array('name' => 'ccc', 'label' => 'C', 'git' => array('url' => 'https://example.org/c.git'), 'quality' => array('score' => 'x')),
+))));
+check('stars and forks read', 12 === $pq['modules']['aaa']['stars'] && 3 === $pq['modules']['aaa']['forks']);
+check('rating read', 5 === $pq['modules']['aaa']['rating']['count'] && null === $pq['modules']['bbb']['rating']);
+check('quality read, bad value ignored', 91 === $pq['modules']['bbb']['quality'] && null === $pq['modules']['ccc']['quality']);
+$names = function ($r) {
+	return implode(',', array_map(function ($x) {
+		return $x['module']['name'];
+	}, $r));
+};
+check('sort by stars', 'bbb,aaa,ccc' === $names(DoliModsLogic::search(array(1 => $pq), array('sort' => 'stars'), '20.0.0', '8.2.0')));
+check('sort by quality', 'bbb,aaa,ccc' === $names(DoliModsLogic::search(array(1 => $pq), array('sort' => 'quality'), '20.0.0', '8.2.0')));
+check('minimum quality', 'bbb' === $names(DoliModsLogic::search(array(1 => $pq), array('quality' => 60), '20.0.0', '8.2.0')));
+
 echo $fails ? "\n$fails échec(s)\n" : "\ntout est vert\n";
 exit($fails ? 1 : 0);

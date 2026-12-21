@@ -71,7 +71,8 @@ $criteria = array(
 	// shown compatible ones only, unless the visitor unticks it
 	'compatible' => $submitted ? (int) GETPOST('compatible', 'int') : 1,
 	'stable' => (int) GETPOST('stable', 'int'),
-	'sort' => in_array(GETPOST('sort', 'aZ09'), array('relevance', 'name', 'editor'), true) ? GETPOST('sort', 'aZ09') : 'relevance',
+	'quality' => in_array((int) GETPOST('quality', 'int'), array(40, 60, 80), true) ? (int) GETPOST('quality', 'int') : 0,
+	'sort' => in_array(GETPOST('sort', 'aZ09'), array('relevance', 'name', 'editor', 'stars', 'quality'), true) ? GETPOST('sort', 'aZ09') : 'relevance',
 );
 // modules per page: chosen on the page, kept in the setup of the module
 $perPageChoices = array(10, 25, 50, 100, 200);
@@ -186,7 +187,8 @@ if (count($repoChoices) > 1) {
 }
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="compatible" value="1"'.($criteria['compatible'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyCompatible', DOL_VERSION).'</label></div>';
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="stable" value="1"'.($criteria['stable'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyStable').'</label></div>';
-print '<div class="inline-block marginrightonly">'.$form->selectarray('sort', array('relevance' => $langs->trans('MMIDoliModsSortRelevance'), 'name' => $langs->trans('MMIDoliModsSortName'), 'editor' => $langs->trans('MMIDoliModsSortEditor')), $criteria['sort'], 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
+print '<div class="inline-block marginrightonly">'.$form->selectarray('quality', array(40 => $langs->trans('MMIDoliModsQualityMin', 40), 60 => $langs->trans('MMIDoliModsQualityMin', 60), 80 => $langs->trans('MMIDoliModsQualityMin', 80)), $criteria['quality'], $langs->trans('MMIDoliModsAnyQuality'), 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
+print '<div class="inline-block marginrightonly">'.$form->selectarray('sort', array('relevance' => $langs->trans('MMIDoliModsSortRelevance'), 'name' => $langs->trans('MMIDoliModsSortName'), 'editor' => $langs->trans('MMIDoliModsSortEditor'), 'stars' => $langs->trans('MMIDoliModsSortStars'), 'quality' => $langs->trans('MMIDoliModsSortQuality')), $criteria['sort'], 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('limit', array_combine($perPageChoices, array_map(function ($n) use ($langs) {
 	return $langs->trans('MMIDoliModsPerPage', $n);
 }, $perPageChoices)), $perPage, 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
@@ -207,7 +209,7 @@ if ($pages > 1) {
 }
 print '<div>'.$pager.'</div>';
 print '<div class="div-table-responsive"><table class="noborder centpercent">';
-print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('MMIDoliModsEditor').'</th><th>'.$langs->trans('MMIDoliModsDomains').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsDependencies').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
+print '<tr class="liste_titre"><th>'.$langs->trans('Module').'</th><th>'.$langs->trans('MMIDoliModsEditor').'</th><th>'.$langs->trans('MMIDoliModsDomains').'</th><th>'.$langs->trans('Description').'</th><th>'.$langs->trans('MMIDoliModsPopularity').'</th><th>'.$langs->trans('MMIDoliModsDependencies').'</th><th>'.$langs->trans('MMIDoliModsAvailable').'</th><th></th></tr>';
 foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 	$m = $r['module'];
 	$t = $r['target'];
@@ -229,6 +231,24 @@ foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 		print count($m['features']) > 8 ? '<span class="opacitymedium">+'.(count($m['features']) - 8).'</span>' : '';
 		print '</div>';
 	}
+	print '</td>';
+	// popularity and quality, as given by the catalogue
+	print '<td class="tdtop small nowrap">';
+	if (null !== $m['quality']) {
+		$qc = $m['quality'] >= 70 ? 'badge-status4' : ($m['quality'] >= 40 ? 'badge-status1' : 'badge-status8');
+		$qb = '<span class="badge '.$qc.'" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('MMIDoliModsQualityHelp')).'">'.$langs->trans('MMIDoliModsQuality').' '.((int) $m['quality']).'/100</span>';
+		print '' !== $m['homepage'] ? '<a href="'.dol_escape_htmltag($m['homepage']).'" target="_blank" rel="noopener noreferrer">'.$qb.'</a>' : $qb;
+		print '<br>';
+	}
+	if ($m['stars'] > 0) {
+		print '<span title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('MMIDoliModsStarsHelp')).'">★ '.((int) $m['stars']).'</span>';
+		print $m['forks'] > 0 ? ' <span class="opacitymedium" title="forks">⑂ '.((int) $m['forks']).'</span>' : '';
+		print '<br>';
+	}
+	if (null !== $m['rating']) {
+		print '<span class="opacitymedium" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('MMIDoliModsRatingHelp')).'">'.$langs->trans('MMIDoliModsRating', number_format($m['rating']['average'], 1, ',', ''), (int) $m['rating']['count']).'</span>';
+	}
+	print null === $m['quality'] && 0 === $m['stars'] && null === $m['rating'] ? '<span class="opacitymedium">—</span>' : '';
 	print '</td>';
 	// what it needs: modules of the core, modules to install (already there or not)
 	$deps = array();
@@ -252,7 +272,7 @@ foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 	print '</tr>';
 }
 if (empty($found)) {
-	print '<tr class="oddeven"><td colspan="7"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNothingFound').'</span></td></tr>';
+	print '<tr class="oddeven"><td colspan="8"><span class="opacitymedium">'.$langs->trans('MMIDoliModsNothingFound').'</span></td></tr>';
 }
 print '</table></div>';
 print '<div>'.$pager.'</div>';
