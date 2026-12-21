@@ -6,6 +6,7 @@
 - La page des modules installés ne liste plus les modules proposés par les dépôts : un lien mène à l'onglet « Rechercher un module ».
 
 ### Ajouté
+- À l'activation, le dépôt dolimods.org (https://dolimods.org/repo/index.json) est déclaré quand aucun dépôt ne l'est encore.
 - Onglet « DoliMods » sur la page des modules de Dolibarr (admin/modules.php), pour les administrateurs, vers la recherche de modules : le cœur n'offrant pas de hook pour ces onglets, un petit script le copie d'un onglet existant (chargé seulement quand le module est activé). Version 0.2.0 : à réactiver pour qu'il apparaisse.
 - Recherche : nombre de modules par page (10 à 200), gardé dans la configuration du module ; éditeur choisi dans une liste (ceux des dépôts) ; colonnes Éditeur et Domaines, chacun un lien qui filtre ; bouton « Relire les dépôts ».
 - Lien vers la page de configuration de chaque module activé (construit comme sur la page des modules de Dolibarr), dans la liste des modules installés et dans la recherche.
@@ -27,6 +28,7 @@
 - Installation et mise à jour par git : un module déjà suivi en git l'est toujours (fetch, checkout de l'étiquette ou avance rapide de la branche), jamais par-dessus des modifications locales ; clé du dépôt transmise à git pour son seul hôte ; dossier d'un autre propriétaire accepté pour cette seule commande.
 
 ### Corrigé
+- Exemples de la documentation et des tests rendus neutres (modules fictifs).
 - Recherche : plus aucun résultat dès qu'un mot était saisi — le choix vide des listes (domaine, dépôt) valait « -1 » et filtrait tout.
 - Un module installé par archive sur un canal voit les nouvelles versions de ce canal : le commit installé est retenu et comparé à celui du canal.
 - Un module s'installe dans un dossier vide déjà présent (submodule non initialisé, par exemple), par archive comme par git.

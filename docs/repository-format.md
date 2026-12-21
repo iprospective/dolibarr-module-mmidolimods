@@ -48,24 +48,24 @@ Un module sans étiquette n'est proposé que sur son canal `dev`.
   "generated_at": "2026-12-19T10:00:00+00:00",
   "modules": [
     {
-      "name": "mmiredmine",
-      "class": "modMMIRedmine",
+      "name": "mytickets",
+      "class": "modMyTickets",
       "numero": 437820,
-      "label": "MMI Redmine",
+      "label": "My Tickets",
       "description": "Synchronise les tickets Redmine et Dolibarr.",
       "editor": {"name": "iProspective", "url": "https://iprospective.fr"},
       "license": "GPL-3.0-or-later",
-      "homepage": "https://dolimods.org/modules/mmiredmine",
+      "homepage": "https://dolimods.org/modules/mytickets",
       "features": [{"ref": "g.redmine_sync", "fr": "Synchronisation des tickets Redmine", "en": "Redmine tickets sync"}],
       "dolibarr": {"min": "19.0", "max": "24.99"},
       "php": {"min": "7.4"},
-      "git": {"url": "https://repo.dolimods.org/dolibarr/thirdparty/modules/lemathou/dolibarr-module-mmiredmine.git"},
+      "git": {"url": "https://github.com/editor/dolibarr-module-mytickets.git"},
       "releases": [
         {
           "version": "1.2.0",
           "date": "2026-12-01",
           "ref": "v1.2.0",
-          "zip": {"url": "https://dolimods.org/repo/mmiredmine/1.2.0.zip", "sha256": "…", "size": 123456},
+          "zip": {"url": "https://dolimods.org/repo/mytickets/1.2.0.zip", "sha256": "…", "size": 123456},
           "dolibarr": {"min": "19.0", "max": "24.99"},
           "notes": "Corrections…"
         }

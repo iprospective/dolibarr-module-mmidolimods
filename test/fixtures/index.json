@@ -4,18 +4,18 @@
   "generated_at": "2026-12-19T12:00:00+00:00",
   "modules": [
     {
-      "name": "mmiredmine", "class": "modMMIRedmine", "numero": 437820, "label": "MMI Redmine",
+      "name": "mytickets", "class": "modMyTickets", "numero": 437820, "label": "My Tickets",
       "description": "Synchronise les tickets Redmine et Dolibarr.", "editor": {"name": "iProspective"},
-      "git": {"url": "https://repo.example.org/lemathou/dolibarr-module-mmiredmine.git"},
+      "git": {"url": "https://repo.example.org/editor/dolibarr-module-mytickets.git"},
       "dolibarr": {"min": "19.0"},
       "releases": [
-        {"version": "1.1.0", "ref": "v1.1.0", "zip": {"url": "https://repo.example.org/mmiredmine-1.1.0.zip", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
+        {"version": "1.1.0", "ref": "v1.1.0", "zip": {"url": "https://repo.example.org/mytickets-1.1.0.zip", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
         {"version": "1.0", "ref": "v1.0"}
       ],
       "channels": {"dev": {"ref": "main", "commit": "1111111111111111111111111111111111111111", "version": "1.2.0-dev"}}
     },
     {
-      "name": "mmidevtools", "numero": 437828, "label": "MMI DevTools", "description": "Outils de développement.",
+      "name": "mydevtools", "numero": 437828, "label": "My DevTools", "description": "Outils de développement.",
       "releases": [{"version": "0.1.0", "ref": "v0.1.0"}]
     },
     {

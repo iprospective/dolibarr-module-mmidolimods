@@ -99,6 +99,14 @@ class modMMIDoliMods extends DolibarrModules
 		if ($result < 0) {
 			return -1;
 		}
+		global $conf;
+		// the one repository given at first: the index of dolimods.org (only when none is declared yet)
+		$res = $this->db->query("SELECT COUNT(*) AS nb FROM ".MAIN_DB_PREFIX."mmidolimods_repository WHERE entity = ".((int) $conf->entity));
+		$obj = $res ? $this->db->fetch_object($res) : null;
+		if ($obj && 0 === (int) $obj->nb) {
+			$this->db->query("INSERT INTO ".MAIN_DB_PREFIX."mmidolimods_repository (entity, label, url, active, position, datec)"
+				." VALUES (".((int) $conf->entity).", 'dolimods.org', 'https://dolimods.org/repo/index.json', 1, 0, '".$this->db->idate(dol_now())."')");
+		}
 		$sql = array();
 
 		return $this->_init($sql, $options);
