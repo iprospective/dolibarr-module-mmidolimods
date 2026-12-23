@@ -155,7 +155,7 @@ class DoliModsLogic
 	 * The modules of the indexes matching a search, the most relevant first.
 	 *
 	 * @param array  $indexes  repository id => parsed index
-	 * @param array  $criteria q (words), repository (id), domain (code), editor (text), compatible (bool), stable (bool), quality (minimum score), sort (relevance|name|editor|stars|quality)
+	 * @param array  $criteria q (words), repository (id), domain (code), editor (text), compatible (bool), stable (bool), quality (minimum score), license (free|unknown), sort (relevance|name|editor|stars|quality)
 	 * @param string $dolibarr DOL_VERSION
 	 * @param string $php      PHP_VERSION
 	 * @return list<array{repository: int, module: array, target: ?array, score: int}>
@@ -188,6 +188,9 @@ class DoliModsLogic
 					continue;
 				}
 				if (!empty($criteria['stable']) && empty($m['releases'])) {
+					continue;
+				}
+				if (!empty($criteria['license']) && ('unknown' === $criteria['license'] ? '' !== $m['license'] : !self::isFreeLicense($m['license']))) {
 					continue;
 				}
 				if (!empty($criteria['quality']) && (null === $m['quality'] || $m['quality'] < (int) $criteria['quality'])) {
@@ -224,6 +227,17 @@ class DoliModsLogic
 		});
 
 		return $out;
+	}
+
+	/**
+	 * A free license (OSI) by its SPDX identifier: GPL, AGPL, LGPL, MIT, BSD, MPL, Apache.
+	 *
+	 * @param string $license SPDX identifier
+	 * @return bool
+	 */
+	public static function isFreeLicense($license)
+	{
+		return (bool) preg_match('/^(A?GPL|LGPL|MIT|BSD|MPL|Apache)\b/i', trim((string) $license));
 	}
 
 	/**

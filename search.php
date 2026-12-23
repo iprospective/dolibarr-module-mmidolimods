@@ -71,6 +71,7 @@ $criteria = array(
 	// shown compatible ones only, unless the visitor unticks it
 	'compatible' => $submitted ? (int) GETPOST('compatible', 'int') : 1,
 	'stable' => (int) GETPOST('stable', 'int'),
+	'license' => in_array(GETPOST('license', 'aZ09'), array('free', 'unknown'), true) ? GETPOST('license', 'aZ09') : '',
 	'quality' => in_array((int) GETPOST('quality', 'int'), array(40, 60, 80), true) ? (int) GETPOST('quality', 'int') : 0,
 	'sort' => in_array(GETPOST('sort', 'aZ09'), array('relevance', 'name', 'editor', 'stars', 'quality'), true) ? GETPOST('sort', 'aZ09') : 'relevance',
 );
@@ -187,6 +188,7 @@ if (count($repoChoices) > 1) {
 }
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="compatible" value="1"'.($criteria['compatible'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyCompatible', DOL_VERSION).'</label></div>';
 print '<div class="inline-block marginrightonly"><label><input type="checkbox" name="stable" value="1"'.($criteria['stable'] ? ' checked' : '').'> '.$langs->trans('MMIDoliModsOnlyStable').'</label></div>';
+print '<div class="inline-block marginrightonly">'.$form->selectarray('license', array('free' => $langs->trans('MMIDoliModsLicenseFree'), 'unknown' => $langs->trans('MMIDoliModsLicenseUnknown')), $criteria['license'], $langs->trans('MMIDoliModsAnyLicense'), 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('quality', array(40 => $langs->trans('MMIDoliModsQualityMin', 40), 60 => $langs->trans('MMIDoliModsQualityMin', 60), 80 => $langs->trans('MMIDoliModsQualityMin', 80)), $criteria['quality'], $langs->trans('MMIDoliModsAnyQuality'), 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('sort', array('relevance' => $langs->trans('MMIDoliModsSortRelevance'), 'name' => $langs->trans('MMIDoliModsSortName'), 'editor' => $langs->trans('MMIDoliModsSortEditor'), 'stars' => $langs->trans('MMIDoliModsSortStars'), 'quality' => $langs->trans('MMIDoliModsSortQuality')), $criteria['sort'], 0, 0, 0, '', 0, 0, 0, '', 'minwidth100', 1).'</div>';
 print '<div class="inline-block marginrightonly">'.$form->selectarray('limit', array_combine($perPageChoices, array_map(function ($n) use ($langs) {
@@ -214,6 +216,7 @@ foreach (array_slice($found, ($page - 1) * $perPage, $perPage) as $r) {
 	$m = $r['module'];
 	$t = $r['target'];
 	print '<tr class="oddeven" id="mod-'.dol_escape_htmltag($m['name']).'"><td class="tdtop"><span class="bold">'.dol_escape_htmltag($m['label']).'</span><br><span class="opacitymedium small">'.dol_escape_htmltag($m['name']).($m['numero'] ? ' · n° '.((int) $m['numero']) : '').'</span>';
+	print '<br><span class="small '.('' === $m['license'] ? 'opacitymedium' : '').'">'.('' !== $m['license'] ? dol_escape_htmltag($m['license']) : $langs->trans('MMIDoliModsLicenseUnknown')).'</span>';
 	print ('' !== $m['homepage'] ? '<br><a class="small" href="'.dol_escape_htmltag($m['homepage']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('MMIDoliModsDetails').'</a>' : '').'</td>';
 	print '<td class="tdtop small">'.('' !== $m['editor'] ? '<a href="'.$_SERVER['PHP_SELF'].'?'.http_build_query(array_filter(array('editor' => $m['editor'], 'compatible' => $criteria['compatible'], 'sort' => $criteria['sort']))).'">'.dol_escape_htmltag($m['editor']).'</a>' : '<span class="opacitymedium">—</span>').'</td>';
 	print '<td class="tdtop small">';

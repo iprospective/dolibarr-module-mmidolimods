@@ -155,5 +155,14 @@ check('sort by stars', 'bbb,aaa,ccc' === $names(DoliModsLogic::search(array(1 =>
 check('sort by quality', 'bbb,aaa,ccc' === $names(DoliModsLogic::search(array(1 => $pq), array('sort' => 'quality'), '20.0.0', '8.2.0')));
 check('minimum quality', 'bbb' === $names(DoliModsLogic::search(array(1 => $pq), array('quality' => 60), '20.0.0', '8.2.0')));
 
+// licenses
+check('free licenses', DoliModsLogic::isFreeLicense('GPL-3.0') && DoliModsLogic::isFreeLicense('AGPL-3.0') && DoliModsLogic::isFreeLicense('MIT') && !DoliModsLogic::isFreeLicense('BSL-1.0') && !DoliModsLogic::isFreeLicense(''));
+$li = DoliModsLogic::parseIndex(json_encode(array('format' => 1, 'modules' => array(
+	array('name' => 'lfree', 'label' => 'F', 'git' => array('url' => 'https://example.org/f.git'), 'license' => 'GPL-3.0'),
+	array('name' => 'lnone', 'label' => 'N', 'git' => array('url' => 'https://example.org/n.git')),
+))));
+check('filter free license', 'lfree' === $names(DoliModsLogic::search(array(1 => $li), array('license' => 'free'), '20.0.0', '8.2.0')));
+check('filter unknown license', 'lnone' === $names(DoliModsLogic::search(array(1 => $li), array('license' => 'unknown'), '20.0.0', '8.2.0')));
+
 echo $fails ? "\n$fails échec(s)\n" : "\ntout est vert\n";
 exit($fails ? 1 : 0);

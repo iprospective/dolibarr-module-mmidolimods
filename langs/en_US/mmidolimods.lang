@@ -174,3 +174,6 @@ MMIDoliModsOrphanMissing = no folder
 MMIDoliModsDisableOrphan = Disable
 MMIDoliModsConfirmDisableOrphan = Disable the module %s, whose code is missing? Its constants, menus, widgets and permissions are removed as when disabling it; its data (tables, documents) is kept.
 MMIDoliModsOrphanDisabled = Module %s disabled
+MMIDoliModsLicenseFree = free license
+MMIDoliModsLicenseUnknown = unknown license
+MMIDoliModsAnyLicense = any license

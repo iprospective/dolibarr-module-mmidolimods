@@ -174,3 +174,6 @@ MMIDoliModsOrphanMissing = dossier absent
 MMIDoliModsDisableOrphan = Désactiver
 MMIDoliModsConfirmDisableOrphan = Désactiver le module %s, dont le code est absent ? Ses constantes, menus, widgets et droits sont retirés comme à une désactivation ; ses données (tables, documents) sont gardées.
 MMIDoliModsOrphanDisabled = Module %s désactivé
+MMIDoliModsLicenseFree = licence libre
+MMIDoliModsLicenseUnknown = licence inconnue
+MMIDoliModsAnyLicense = toute licence
